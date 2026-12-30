@@ -10,11 +10,37 @@ import 'package:fixora_provider/shared/providers/auth_provider.dart';
 import 'package:fixora_provider/shared/providers/notification_provider.dart';
 import 'package:fixora_provider/shared/repositories/auth_repository.dart';
 import 'package:fixora_provider/shared/repositories/notification_repository.dart';
+import 'package:fixora_provider/provider/api/provider_api_service.dart';
 import 'package:fixora_provider/provider/screens/home/provider_home_screen.dart';
 import 'package:fixora_provider/provider/screens/profile/provider_help_support_screen.dart';
 import 'package:fixora_provider/provider/screens/profile/provider_profile_screen.dart';
 import 'package:fixora_provider/provider/widgets/provider_bottom_nav_widget.dart';
 import 'package:fixora_provider/shared/utils/shared_preferences_helper.dart';
+
+class FakeProviderApiService implements ProviderApiService {
+  bool ticketSubmitted = false;
+  Map<String, dynamic>? lastTicketPayload;
+
+  @override
+  Future<dynamic> getSupportFaqs() async => {'faqs': []};
+
+  @override
+  Future<dynamic> getSupportTickets() async => {'tickets': []};
+
+  @override
+  Future<dynamic> createSupportTicket(Map<String, dynamic> payload) async {
+    ticketSubmitted = true;
+    lastTicketPayload = payload;
+    return {'success': true, 'data': payload};
+  }
+
+  @override
+  Future<dynamic> submitFaqFeedback(String id, bool helpful) async =>
+      {'success': true};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class MockAuthRepository implements AuthRepository {
   @override
@@ -102,7 +128,7 @@ void main() {
       // Hero
       expect(find.text('How can we help?'), findsOneWidget);
       expect(
-        find.text('Find answers or contact the Fixora support team for assistance with your provider account.'),
+        find.text('Find answers or contact the MasonBees support team for assistance with your provider account.'),
         findsOneWidget,
       );
 
@@ -515,13 +541,14 @@ void main() {
       expect(find.text('malicious_script.exe'), findsNothing);
     });
 
-    testWidgets('14. Submitting a valid support request shows pending backend feedback and resets form', (tester) async {
+    testWidgets('14. Submitting a valid support request sends ticket and resets form', (tester) async {
       tester.view.physicalSize = const Size(800, 2600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      final fakeApi = FakeProviderApiService();
       await tester.pumpWidget(
-        buildTestApp(child: const ProviderHelpSupportScreen()),
+        buildTestApp(child: ProviderHelpSupportScreen(apiService: fakeApi)),
       );
       await tester.pumpAndSettle();
 
@@ -555,8 +582,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Feedback snackbar shown
+      expect(fakeApi.ticketSubmitted, isTrue);
       expect(
-        find.text('Support request recorded. Backend provider support ticket API is pending.'),
+        find.text('Support request submitted successfully.'),
         findsOneWidget,
       );
 
@@ -581,12 +609,13 @@ void main() {
       // Verify Provider Bottom Nav
       expect(find.byType(ProviderBottomNavWidget), findsOneWidget);
       final navWidget = tester.widget<ProviderBottomNavWidget>(find.byType(ProviderBottomNavWidget));
-      expect(navWidget.currentIndex, equals(3)); // Profile tab is active
+      expect(navWidget.currentIndex, equals(4)); // Profile tab is active
 
-      // Tabs: Home, Earnings, Schedule, Profile
+      // Tabs: Home, Jobs, Projects, earnings, Profile
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Earnings'), findsOneWidget);
-      expect(find.text('Schedule'), findsOneWidget);
+      expect(find.text('Jobs'), findsOneWidget);
+      expect(find.text('Projects'), findsOneWidget);
+      expect(find.text('earnings'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
 
       // Tap Home

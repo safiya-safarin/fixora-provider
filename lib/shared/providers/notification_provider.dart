@@ -94,6 +94,13 @@ class NotificationProvider with ChangeNotifier {
           page: page,
           limit: limit,
         );
+        try {
+          final unread =
+              await _notificationRepository.getDomesticUnreadCount();
+          if (unread != null) {
+            _serverUnreadCount = unread;
+          }
+        } catch (_) {}
       }
 
       if (response != null && response is Map<String, dynamic>) {
@@ -152,19 +159,19 @@ class NotificationProvider with ChangeNotifier {
   }
 
   Future<int?> fetchUnreadCount() async {
-    if (_isDomestic) {
-      try {
-        final count = await _notificationRepository.getDomesticUnreadCount();
-        if (count != null) {
-          _serverUnreadCount = count;
-          notifyListeners();
-          return count;
-        } else {
-          _serverUnreadCount = 0;
-          notifyListeners();
-          return 0;
-        }
-      } catch (e) {
+    try {
+      final count = await _notificationRepository.getDomesticUnreadCount();
+      if (count != null) {
+        _serverUnreadCount = count;
+        notifyListeners();
+        return count;
+      } else if (_isDomestic) {
+        _serverUnreadCount = 0;
+        notifyListeners();
+        return 0;
+      }
+    } catch (e) {
+      if (_isDomestic) {
         _serverUnreadCount = 0;
         notifyListeners();
         return 0;

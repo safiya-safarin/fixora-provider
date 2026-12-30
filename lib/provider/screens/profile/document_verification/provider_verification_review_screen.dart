@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../shared/utils/shared_preferences_helper.dart';
 import '../../../models/provider_verification_draft.dart';
+import '../../../repositories/provider_verification_repository.dart';
 import 'steps/provider_company_information_step.dart';
 import 'steps/provider_select_services_step.dart';
 import 'steps/provider_technical_competence_step.dart';
@@ -49,7 +50,31 @@ class _ProviderVerificationReviewScreenState
     } else {
       _draft = ProviderVerificationDraft.empty();
     }
-    setState(() => _isLoading = false);
+
+    try {
+      final token = await SharedPreferencesHelper.getToken();
+      if (token != null && token.isNotEmpty) {
+        final remote = await ProviderVerificationRepository().getVerificationStatus();
+        if (remote.isNotEmpty && mounted) {
+          final status = remote['status']?.toString() ??
+              remote['verificationStatus']?.toString();
+          final refId = remote['referenceId']?.toString() ??
+              remote['applicationReferenceId']?.toString();
+          if ((status != null && status.isNotEmpty) ||
+              (refId != null && refId.isNotEmpty)) {
+            _draft = _draft.copyWith(
+              applicationSubmissionStatus:
+                  status ?? _draft.applicationSubmissionStatus,
+              applicationReferenceId: refId ?? _draft.applicationReferenceId,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _handleSubmit() async {

@@ -1,8 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../repositories/provider_profile_repository.dart';
 
+import '../../../shared/api/api_interceptor.dart';
 import '../../../shared/utils/shared_preferences_helper.dart';
 import '../auth/provider_login_screen.dart';
 import '../../widgets/provider_bottom_nav_widget.dart';
@@ -11,13 +16,16 @@ import 'provider_services_coverage_screen.dart';
 import 'bank_payout/provider_bank_payout_screen.dart';
 import 'provider_general_settings_screen.dart';
 import 'provider_help_support_screen.dart';
+import 'provider_reviews_screen.dart';
 import '../../utils/provider_verification_progress_calculator.dart';
 
 /// Provider Profile Screen matching the UI reference screenshot.
 /// Features Company Information card, Company Management, Settings & Finance,
 /// prominent Logout button, security footer, and 4-tab Provider bottom navigation.
 class ProviderProfileScreen extends StatefulWidget {
-  const ProviderProfileScreen({super.key});
+  final Future<String?> Function(ImageSource source)? imagePickerOverride;
+
+  const ProviderProfileScreen({super.key, this.imagePickerOverride});
 
   @override
   State<ProviderProfileScreen> createState() => _ProviderProfileScreenState();
@@ -30,6 +38,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   String _email = 'contact@versalcare.com';
   String _phone = '+44 20 7123 4567';
   bool _isVerified = true;
+  String? _avatarPath;
 
   // App version for footer
   String _versionString = 'Version 2.4.0 (Build 856)';
@@ -49,6 +58,11 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       final contact = await SharedPreferencesHelper.getProviderContactPerson();
       final phone = await SharedPreferencesHelper.getProviderPhone();
       final userInfoRaw = await SharedPreferencesHelper.getUserInfo();
+      final prefs = await SharedPreferences.getInstance();
+      final savedAvatar = prefs.getString('provider_avatar_path');
+      if (mounted && savedAvatar != null && savedAvatar.isNotEmpty) {
+        setState(() => _avatarPath = savedAvatar);
+      }
       bool isBackendVerified = false;
 
       if (userInfoRaw != null && userInfoRaw.isNotEmpty) {
@@ -136,26 +150,6 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     }
   }
 
-  void _showComingSoonMessage(String featureName) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$featureName screen is coming soon.',
-          style: GoogleFonts.poppins(
-            color: Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        backgroundColor: const Color(0xFF0F766E),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
-  }
-
   Future<void> _handleLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -212,6 +206,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       // Clear ONLY Provider session data; never corrupt Domestic or Commercial sessions
       await SharedPreferencesHelper.clearProviderDemoSession();
       await SharedPreferencesHelper.removeToken();
+      ApiInterceptor.resetSessionGuard();
 
       if (!mounted) return;
       // Navigate to ProviderLoginScreen and remove all previous routes from stack
@@ -260,7 +255,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         ),
       ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 3, // Profile tab is active
+        currentIndex: 4, // Profile tab is active
       ),
     );
   }
@@ -285,7 +280,17 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           padding: const EdgeInsets.only(right: 16),
           child: TextButton(
             key: const Key('provider_profile_edit_button'),
-            onPressed: () => _showComingSoonMessage('Edit Profile'),
+            onPressed: () {
+              Navigator.of(context)
+                  .push(
+                    MaterialPageRoute(
+                      builder: (_) => const ProviderCompanyInformationScreen(
+                        initialEditMode: true,
+                      ),
+                    ),
+                  )
+                  .then((_) => _loadProfileData());
+            },
             child: Text(
               'Edit Profile',
               style: GoogleFonts.poppins(
@@ -359,29 +364,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _buildVerificationBadge(),
-                        const SizedBox(width: 8),
-                        Container(
-                          key: const Key('provider_profile_progress_badge'),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '$_verificationPercentage%',
-                            key: const Key('provider_profile_percentage_text'),
-                            style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0F766E),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    _buildVerificationBadge(),
                   ],
                 ),
               ),
@@ -442,65 +425,162 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  // ── COMPANY AVATAR WITH CAMERA ──
-  Widget _buildCompanyAvatarWithCamera() {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      String? pickedPath;
+      if (widget.imagePickerOverride != null) {
+        pickedPath = await widget.imagePickerOverride!(source);
+      } else {
+        final picked = await ImagePicker().pickImage(
+          source: source,
+          imageQuality: 85,
+          maxWidth: 512,
+        );
+        pickedPath = picked?.path;
+      }
+
+      if (pickedPath != null && pickedPath.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('provider_avatar_path', pickedPath);
+        if (mounted) {
+          setState(() => _avatarPath = pickedPath);
+        }
+        try {
+          await ProviderProfileRepository().uploadAvatar(pickedPath);
+        } catch (e) {
+          debugPrint('Avatar upload deferred/offline: $e');
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update profile photo: $e')),
+        );
+      }
+    }
+  }
+
+  void _showAvatarPickerSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Update Profile Photo',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                key: const Key('provider_profile_pick_gallery'),
+                leading: const Icon(Icons.photo_library_outlined,
+                    color: Color(0xFF0F766E)),
+                title: Text('Choose from Gallery',
+                    style: GoogleFonts.poppins(fontSize: 14)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickAvatar(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                key: const Key('provider_profile_pick_camera'),
+                leading: const Icon(Icons.camera_alt_outlined,
+                    color: Color(0xFF0F766E)),
+                title: Text('Take Photo',
+                    style: GoogleFonts.poppins(fontSize: 14)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _pickAvatar(ImageSource.camera);
+                },
               ),
             ],
           ),
-          child: ClipOval(
-            child: Image.asset(
-              'assets/icon/app_icon.png',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: const Color(0xFF0F766E),
-                child: const Icon(
-                  Icons.business_rounded,
-                  color: Colors.white,
-                  size: 32,
+        ),
+      ),
+    );
+  }
+
+  // ── COMPANY AVATAR WITH CAMERA ──
+  Widget _buildCompanyAvatarWithCamera() {
+    return GestureDetector(
+      key: const Key('provider_profile_avatar_button'),
+      onTap: _showAvatarPickerSheet,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: _avatarPath != null && File(_avatarPath!).existsSync()
+                  ? Image.file(
+                      File(_avatarPath!),
+                      fit: BoxFit.cover,
+                    )
+                  : Image.asset(
+                      'assets/icon/app_icon.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: const Color(0xFF0F766E),
+                        child: const Icon(
+                          Icons.business_rounded,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: GestureDetector(
+              key: const Key('provider_profile_camera_button'),
+              onTap: _showAvatarPickerSheet,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F766E),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.camera_alt_rounded,
+                    color: Colors.white,
+                    size: 12,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          right: -2,
-          bottom: -2,
-          child: GestureDetector(
-            onTap: () => _showComingSoonMessage('Upload Avatar'),
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F766E),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.camera_alt_rounded,
-                  color: Colors.white,
-                  size: 11,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -692,6 +772,21 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (_) => const ProviderGeneralSettingsScreen(),
+                ),
+              );
+            },
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+          _buildMenuItem(
+            key: const Key('provider_menu_reviews'),
+            icon: Icons.star_outline_rounded,
+            title: 'Reviews & Ratings',
+            subtitle: 'View client feedback and post replies',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ProviderReviewsScreen(),
                 ),
               );
             },

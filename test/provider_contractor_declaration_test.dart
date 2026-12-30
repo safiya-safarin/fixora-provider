@@ -203,9 +203,9 @@ void main() {
 
       expect(
         find.text('All four declarations must be confirmed before submission.'),
-        findsOneWidget,
+        findsNWidgets(2),
       );
-      expect(find.text('Application Ready'), findsNothing);
+      expect(find.text('Application Submitted'), findsNothing);
     });
 
     testWidgets('5. Full Name required validation triggers when empty', (tester) async {
@@ -370,7 +370,7 @@ void main() {
 
       // Passes without requiring drawn signature!
       expect(find.byKey(const Key('provider_declaration_signature_error')), findsNothing);
-      expect(find.text('Application Ready'), findsOneWidget);
+      expect(find.byKey(const Key('provider_declaration_success_snack')), findsOneWidget);
     });
 
     testWidgets('11. Empty signature validation triggers when missing', (tester) async {
@@ -430,8 +430,8 @@ void main() {
       expect(find.byKey(const Key('provider_declaration_terms_link')), findsOneWidget);
       expect(find.byKey(const Key('provider_declaration_privacy_link')), findsOneWidget);
 
-      expect(SupportConfig.termsConditionsUrl, 'https://fixora-backend-qsl7.onrender.com/terms');
-      expect(SupportConfig.privacyPolicyUrl, 'https://fixora-backend-qsl7.onrender.com/privacy-policy');
+      expect(SupportConfig.termsConditionsUrl, 'https://fixora-api.versalaxis.com/terms');
+      expect(SupportConfig.privacyPolicyUrl, 'https://fixora-api.versalaxis.com/privacy-policy');
     });
 
     testWidgets('14. Back to Review navigation returns to previous screen', (tester) async {
@@ -567,7 +567,7 @@ void main() {
       expect(savedJson['usesSubcontractors'], 'No');
     });
 
-    testWidgets('19. Missing submission API does not show fake success', (tester) async {
+    testWidgets('19. Submitted declaration shows submission confirmation without fake approval', (tester) async {
       tester.view.physicalSize = const Size(800, 2500);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -592,21 +592,13 @@ void main() {
       await tester.tap(find.byKey(const Key('provider_btn_submit_application')));
       await tester.pumpAndSettle();
 
-      // Displays the exact required message informing of pending backend API
-      expect(find.text('Application Ready'), findsOneWidget);
-      expect(
-        find.text(
-          'Your application details are ready. Final submission is currently unavailable because the Provider verification submission API is pending.',
-        ),
-        findsOneWidget,
-      );
-
-      // Verify no fake verification or approval is shown
+      // Verify confirmation is shown without claiming Approved status
+      expect(find.byKey(const Key('provider_declaration_success_snack')), findsOneWidget);
       expect(find.text('Application Approved'), findsNothing);
       expect(find.text('Account Verified'), findsNothing);
     });
 
-    testWidgets('20. Backend submission status reflects locally prepared state', (tester) async {
+    testWidgets('20. Submission status reflects submitted state locally', (tester) async {
       tester.view.physicalSize = const Size(800, 2500);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -632,7 +624,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final savedJson = await SharedPreferencesHelper.getProviderVerificationDraft();
-      expect(savedJson!['applicationSubmissionStatus'], 'Ready for Submission');
+      expect(savedJson!['applicationSubmissionStatus'], 'Submitted');
       expect(savedJson['applicationSubmissionStatus'], isNot('Approved'));
       expect(savedJson['applicationSubmissionStatus'], isNot('Verified'));
     });
@@ -671,8 +663,17 @@ void main() {
         confirmationDate: '12/11/2026',
       );
 
+      int submitCalls = 0;
       await tester.pumpWidget(
-        buildTestApp(child: ProviderContractorDeclarationScreen(initialDraft: readyDraft)),
+        buildTestApp(
+          child: ProviderContractorDeclarationScreen(
+            initialDraft: readyDraft,
+            onSubmitOverride: (_) async {
+              submitCalls++;
+              return true;
+            },
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -682,7 +683,7 @@ void main() {
       await tester.tap(submitBtn, warnIfMissed: false);
       await tester.pumpAndSettle();
 
-      expect(find.text('Application Ready'), findsOneWidget);
+      expect(submitCalls, 1);
     });
 
     testWidgets('23. Provider session isolation is preserved', (tester) async {

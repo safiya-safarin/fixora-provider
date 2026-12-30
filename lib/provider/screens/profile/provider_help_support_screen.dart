@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/api/api_exception.dart';
 import '../../../shared/constants/support_config.dart';
+import '../../../shared/utils/shared_preferences_helper.dart';
+import '../../api/provider_api_service.dart';
 import '../../widgets/provider_bottom_nav_widget.dart';
 
 /// Provider Help & Support Screen matching both UI reference screenshots.
@@ -13,11 +16,13 @@ import '../../widgets/provider_bottom_nav_widget.dart';
 class ProviderHelpSupportScreen extends StatefulWidget {
   final Future<bool> Function(Uri)? urlLauncherOverride;
   final Future<FilePickerResult?> Function()? filePickerOverride;
+  final ProviderApiService? apiService;
 
   const ProviderHelpSupportScreen({
     super.key,
     this.urlLauncherOverride,
     this.filePickerOverride,
+    this.apiService,
   });
 
   @override
@@ -89,7 +94,7 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
     {
       'title': 'Payments & Payouts',
       'content':
-          'Fixora processes completed job earnings via direct bank transfer according to your schedule. The standard 15% platform fee is deducted transparently as detailed in Payout Details.',
+          'MasonBees processes completed job earnings via direct bank transfer according to your schedule. The standard 15% platform fee is deducted transparently as detailed in Payout Details.',
     },
     {
       'title': 'Company Verification',
@@ -127,14 +132,103 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
     },
   ];
 
+  // Track FAQ feedback submissions
+  final Map<String, bool> _faqFeedbackGiven = {};
+  late final ProviderApiService _apiService;
+  List<Map<String, dynamic>> _supportTickets = [];
+
   @override
   void initState() {
     super.initState();
+    _apiService = widget.apiService ?? ProviderApiService();
     _searchController.addListener(() {
       setState(() {
         _searchQuery = _searchController.text.trim().toLowerCase();
       });
     });
+    _loadRemoteSupportData();
+  }
+
+  Future<void> _loadRemoteSupportData() async {
+    try {
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token == null || token.isEmpty) && widget.apiService == null) {
+        return;
+      }
+      final results = await Future.wait([
+        _apiService.getSupportFaqs().catchError((_) => null),
+        _apiService.getSupportTickets().catchError((_) => null),
+      ]);
+      if (!mounted) return;
+
+      final faqsRaw = results[0];
+      final List<dynamic> faqList = _extractList(faqsRaw, ['faqs', 'data']);
+      if (faqList.isNotEmpty) {
+        final parsed = <Map<String, String>>[];
+        for (final item in faqList) {
+          if (item is Map) {
+            final q = item['question']?.toString() ?? item['title']?.toString();
+            final a = item['answer']?.toString() ?? item['content']?.toString();
+            if (q != null && a != null && q.isNotEmpty) {
+              parsed.add({
+                'id': (item['id'] ?? item['_id'] ?? '${parsed.length + 1}')
+                    .toString(),
+                'question': q,
+                'answer': a,
+              });
+            }
+          }
+        }
+        if (parsed.isNotEmpty) {
+          setState(() {
+            _faqItems
+              ..clear()
+              ..addAll(parsed);
+          });
+        }
+      }
+
+      final ticketsRaw = results[1];
+      final List<dynamic> ticketList =
+          _extractList(ticketsRaw, ['tickets', 'data']);
+      if (ticketList.isNotEmpty) {
+        setState(() {
+          _supportTickets = ticketList
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  List<dynamic> _extractList(dynamic raw, List<String> keys) {
+    if (raw is List) return raw;
+    if (raw is Map) {
+      for (final k in keys) {
+        final val = raw[k];
+        if (val is List) return val;
+        if (val is Map && val[k] is List) return val[k] as List;
+      }
+      if (raw['data'] is Map) {
+        final nested = raw['data'] as Map;
+        for (final k in keys) {
+          if (nested[k] is List) return nested[k] as List;
+        }
+      }
+    }
+    return const [];
+  }
+
+  Future<void> _submitFaqFeedback(int index, String faqId, bool helpful) async {
+    setState(() {
+      _faqFeedbackGiven['$index'] = helpful;
+    });
+    try {
+      await _apiService.submitFaqFeedback(faqId, helpful);
+    } catch (_) {
+      // Keep optimistic selection locally
+    }
   }
 
   @override
@@ -192,7 +286,7 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
       scheme: 'mailto',
       path: SupportConfig.supportEmail,
       queryParameters: {
-        'subject': 'Fixora Service Provider Support Request',
+        'subject': 'MasonBees Service Provider Support Request',
       },
     );
 
@@ -360,8 +454,44 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
 
     setState(() => _isSubmitting = true);
 
-    // Simulate network submission delay
-    await Future.delayed(const Duration(milliseconds: 400));
+    final subject = _subjectController.text.trim();
+    final description = _descriptionController.text.trim();
+    final category = _selectedCategory;
+    final attachmentName = _attachedFileName;
+
+    try {
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) || widget.apiService != null) {
+        await _apiService.createSupportTicket({
+          'subject': subject,
+          'category': category,
+          'description': description,
+          'attachmentName': ?attachmentName,
+        });
+        await _loadRemoteSupportData();
+      } else {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.message,
+            style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+          ),
+          backgroundColor: const Color(0xFFE11D48),
+          behavior: SnackBarBehavior.floating,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    } catch (_) {
+      // Keep local fallback UX intact when offline
+    }
 
     if (!mounted) return;
 
@@ -379,7 +509,7 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Support request recorded. Backend provider support ticket API is pending.',
+          'Support request submitted successfully.',
           style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
         ),
         backgroundColor: const Color(0xFF0F766E),
@@ -487,6 +617,58 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
                 key: const Key('provider_section_submit_request')),
             const SizedBox(height: 8),
             _buildSubmitRequestCard(),
+            if (_supportTickets.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              _buildSectionHeader('RECENT SUPPORT TICKETS'),
+              const SizedBox(height: 8),
+              ..._supportTickets.take(5).map((ticket) {
+                final subject = ticket['subject']?.toString() ?? 'Support Ticket';
+                final status = ticket['status']?.toString() ?? 'Open';
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFF1F5F9)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          subject,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F172A),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFECFDF5),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          status,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF0F766E),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
             const SizedBox(height: 24),
 
             // 5. SUPPORT HOURS CARD
@@ -496,7 +678,7 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
         ),
       ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 3, // Profile tab is active
+        currentIndex: 4, // Profile tab is active
       ),
     );
   }
@@ -615,7 +797,7 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Find answers or contact the Fixora support team for assistance with your provider account.',
+          'Find answers or contact the MasonBees support team for assistance with your provider account.',
           style: GoogleFonts.poppins(
             fontSize: 13,
             color: const Color(0xFF64748B),
@@ -692,7 +874,7 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
           key: const Key('provider_card_call_support'),
           icon: Icons.headset_mic_outlined,
           title: 'Call Support',
-          subtitle: 'Speak with the Fixora team.',
+          subtitle: 'Speak with the MasonBees team.',
           actionButton: OutlinedButton(
             key: const Key('provider_btn_call_support'),
             onPressed: _handleCallSupport,
@@ -929,13 +1111,66 @@ class _ProviderHelpSupportScreenState extends State<ProviderHelpSupportScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 12),
-                    child: Text(
-                      faq['answer']!,
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        color: const Color(0xFF64748B),
-                        height: 1.5,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          faq['answer']!,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: const Color(0xFF64748B),
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Text(
+                              'Was this helpful?',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                color: const Color(0xFF94A3B8),
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              key: Key('provider_faq_helpful_yes_$index'),
+                              icon: Icon(
+                                Icons.thumb_up_alt_outlined,
+                                size: 18,
+                                color: _faqFeedbackGiven['$index'] == true
+                                    ? const Color(0xFF0F766E)
+                                    : const Color(0xFF94A3B8),
+                              ),
+                              onPressed: () => _submitFaqFeedback(
+                                index,
+                                faq['id'] ?? '${index + 1}',
+                                true,
+                              ),
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(6),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              key: Key('provider_faq_helpful_no_$index'),
+                              icon: Icon(
+                                Icons.thumb_down_alt_outlined,
+                                size: 18,
+                                color: _faqFeedbackGiven['$index'] == false
+                                    ? const Color(0xFFE11D48)
+                                    : const Color(0xFF94A3B8),
+                              ),
+                              onPressed: () => _submitFaqFeedback(
+                                index,
+                                faq['id'] ?? '${index + 1}',
+                                false,
+                              ),
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(6),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],

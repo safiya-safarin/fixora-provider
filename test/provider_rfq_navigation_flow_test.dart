@@ -192,20 +192,19 @@ void main() {
       expect(find.byType(ProviderProjectDetailsScreen), findsOneWidget);
     });
 
-    testWidgets('2. Provider pending quotes card on Home navigates to Pending tab', (tester) async {
+    testWidgets('2. Provider RFQ Quick Action on Home opens RFQ Inbox', (tester) async {
       final repo = TestFlowRfqRepository([]);
       await tester.pumpWidget(
         buildTestApp(child: ProviderHomeScreen(rfqRepository: repo)),
       );
       await tester.pumpAndSettle();
 
-      final pendingCard = find.byKey(const Key('provider_pending_quotes_card'));
-      await tester.ensureVisible(pendingCard);
-      await tester.tap(pendingCard);
+      final rfqAction = find.byKey(const Key('provider_action_rfq_inbox'));
+      await tester.ensureVisible(rfqAction);
+      await tester.tap(rfqAction);
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderRfqsScreen), findsOneWidget);
-      expect(find.text('Pending'), findsOneWidget);
     });
 
     testWidgets('3. Provider session isolation remains intact', (tester) async {

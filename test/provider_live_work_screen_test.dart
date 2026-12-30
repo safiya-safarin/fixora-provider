@@ -7,6 +7,7 @@ import 'package:fixora_provider/provider/models/provider_project_model.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_completion_report_screen.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_live_work_screen.dart';
 import 'package:fixora_provider/provider/repositories/provider_execution_repository.dart';
+import 'package:fixora_provider/provider/repositories/provider_project_repository.dart';
 import 'package:fixora_provider/provider/widgets/provider_bottom_nav_widget.dart';
 
 class MockLiveWorkRepository implements IProviderExecutionRepository {
@@ -218,6 +219,47 @@ void main() {
       final timer = find.byKey(const Key('provider_live_session_timer'));
       expect(timer, findsOneWidget);
       expect(find.text('SESSION TIME'), findsOneWidget);
+    });
+
+    testWidgets('Live session fits 392 x 850 without overflow', (tester) async {
+      tester.view.physicalSize = const Size(392, 850);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = MockLiveWorkRepository(project: testProject);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProviderLiveWorkScreen(
+            projectId: testProject.id,
+            preloadedProject: testProject,
+            repository: repo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('provider_live_session_timer')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('provider_action_upload_photos')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('provider_action_add_notes')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('provider_action_add_materials')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('provider_action_report_issue')),
+        findsOneWidget,
+      );
+      expect(find.text('RECENT ACTIVITY'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('3. Quick action Upload Photos adds photo activity',
@@ -434,6 +476,75 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderBottomNavWidget), findsOneWidget);
+    });
+
+    testWidgets('10. Pause Session / Resume Session toggles live status pill',
+        (tester) async {
+      tester.view.physicalSize = const Size(392, 850);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = MockLiveWorkRepository(project: testProject);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProviderLiveWorkScreen(
+            projectId: testProject.id,
+            preloadedProject: testProject,
+            repository: repo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('IN PROGRESS'), findsOneWidget);
+      expect(find.text('Pause Session'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('provider_live_btn_pause_resume')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('PAUSED'), findsOneWidget);
+      expect(find.text('Resume Session'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('provider_live_btn_pause_resume')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('IN PROGRESS'), findsOneWidget);
+      expect(find.text('Pause Session'), findsOneWidget);
+    });
+
+    test('11. ProviderExecutionRepository updates cached project status on pause/resume/complete',
+        () async {
+      ProviderProjectRepository.clearSession();
+      ProviderExecutionRepository.clearSession();
+      ProviderProjectRepository.seedSessionProjects([testProject]);
+
+      final execRepo = ProviderExecutionRepository();
+      await execRepo.startWork(testProject.id);
+      expect(
+        ProviderProjectRepository.getProjectStatus(testProject.id),
+        ProviderProjectStatus.inProgress,
+      );
+
+      final paused = await execRepo.pauseWork(testProject.id);
+      expect(paused.isPaused, isTrue);
+      expect(
+        ProviderProjectRepository.getProjectStatus(testProject.id),
+        ProviderProjectStatus.onHold,
+      );
+
+      final resumed = await execRepo.resumeWork(testProject.id);
+      expect(resumed.isPaused, isFalse);
+      expect(
+        ProviderProjectRepository.getProjectStatus(testProject.id),
+        ProviderProjectStatus.inProgress,
+      );
+
+      await execRepo.completeWork(testProject.id);
+      expect(
+        ProviderProjectRepository.getProjectStatus(testProject.id),
+        ProviderProjectStatus.completed,
+      );
     });
   });
 }

@@ -25,13 +25,11 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkAuthStatus() async {
     await Future.delayed(const Duration(seconds: 3));
     final token = await SharedPreferencesHelper.getToken();
-    final isLoggedIn = await SharedPreferencesHelper.isLoggedIn();
-    final isDemoSession = await SharedPreferencesHelper.isProviderDemoSession();
     final hasCompletedOnboarding = await SharedPreferencesHelper.getOnboardingCompleted();
-    
+
     if (!mounted) return;
 
-    if ((token != null && token.isNotEmpty) || isLoggedIn || isDemoSession) {
+    if (token != null && token.isNotEmpty) {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
@@ -71,7 +69,7 @@ class _SplashScreenState extends State<SplashScreen> {
       backgroundColor: AppColors.primary,
       body: Center(
         child: Text(
-          'Fixora Provider',
+          'MasonBees Provider',
           style: GoogleFonts.poppins(
             color: AppColors.accent,
             fontSize: 44,

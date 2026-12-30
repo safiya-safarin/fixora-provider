@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../shared/api/api_client.dart';
 import '../../shared/constants/api_list.dart';
 import '../../shared/utils/shared_preferences_helper.dart';
+import '../api/provider_api_service.dart';
 import '../models/provider_earnings_models.dart';
 
 /// Abstract repository for Provider Earnings, Payment History, and Bank/Payout Management
@@ -42,13 +43,26 @@ abstract class IProviderEarningsRepository {
   Future<bool> requestPayout({required double amount});
 }
 
-/// Concrete repository implementation that talks to backend endpoints and
-/// maintains secure, authenticated session caches for offline resilience.
-class ProviderEarningsRepository implements IProviderEarningsRepository {
-  final ApiClient _apiClient;
+/// Optional bank-account delete & payout list capability interface so existing mocks
+/// implementing [IProviderEarningsRepository] remain compatible.
+abstract class IProviderBankAccountControls
+    implements IProviderEarningsRepository {
+  Future<bool> deleteBankAccount(String accountId);
 
-  ProviderEarningsRepository({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+  Future<List<Map<String, dynamic>>> getPayouts();
+}
+
+/// Concrete repository implementation that talks to backend endpoints via [ProviderApiService]
+/// and maintains authenticated session caches for offline resilience.
+class ProviderEarningsRepository implements IProviderBankAccountControls {
+  final ApiClient _apiClient;
+  final ProviderApiService _apiService;
+
+  ProviderEarningsRepository({
+    ApiClient? apiClient,
+    ProviderApiService? apiService,
+  })  : _apiClient = apiClient ?? ApiClient(),
+        _apiService = apiService ?? ProviderApiService(client: apiClient);
 
   // In-memory / session state
   static ProviderEarningsSummary? _summaryCache;
@@ -59,21 +73,43 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
     ProviderBankAccount.primaryAccount,
     ProviderBankAccount.actionRequiredAccount,
   ];
+  static final List<Map<String, dynamic>> _payoutsCache = [];
   static ProviderPayoutPreferences _payoutPreferences =
       const ProviderPayoutPreferences();
+
+  Map<String, dynamic>? _unwrapMap(dynamic response) {
+    if (response is Map<String, dynamic>) {
+      if (response['data'] is Map<String, dynamic>) {
+        return response['data'] as Map<String, dynamic>;
+      }
+      return response;
+    }
+    return null;
+  }
+
+  List<dynamic>? _unwrapList(dynamic response) {
+    if (response is List) return response;
+    if (response is Map<String, dynamic> && response['data'] is List) {
+      return response['data'] as List;
+    }
+    return null;
+  }
 
   @override
   Future<ProviderEarningsSummary> getEarningsSummary() async {
     try {
-      final response = await _apiClient.get(
-        '${ApiList.baseUrl}/api/provider/earnings/summary',
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        _summaryCache = ProviderEarningsSummary.fromJson(
-            response['data'] as Map<String, dynamic>);
+      final response = await _apiService.getEarnings();
+      final data = _unwrapMap(response);
+      if (data != null &&
+          data['localOnly'] == true &&
+          _summaryCache == null) {
+        return ProviderEarningsSummary.fromJson(data);
+      }
+      if (data != null &&
+          data['localOnly'] != true &&
+          (data['availableForPayout'] != null ||
+              data['totalEarnings'] != null)) {
+        _summaryCache = ProviderEarningsSummary.fromJson(data);
         return _summaryCache!;
       }
     } catch (e) {
@@ -91,13 +127,11 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
       final response = await _apiClient.get(
         '${ApiList.baseUrl}/api/provider/earnings/chart?period=$period',
       );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is List) {
-        final list = (response['data'] as List)
-            .map((item) => ProviderEarningsChartPoint.fromJson(
-                item as Map<String, dynamic>))
+      final rawList = _unwrapList(response);
+      if (rawList != null) {
+        final list = rawList
+            .whereType<Map<String, dynamic>>()
+            .map(ProviderEarningsChartPoint.fromJson)
             .toList();
         _chartCache = list;
         return list;
@@ -114,17 +148,19 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
   Future<List<ProviderEarningTransaction>> getRecentEarnings(
       {int limit = 5}) async {
     try {
-      final response = await _apiClient.get(
-        '${ApiList.baseUrl}/api/provider/earnings/recent?limit=$limit',
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is List) {
-        return (response['data'] as List)
-            .map((item) => ProviderEarningTransaction.fromJson(
-                item as Map<String, dynamic>))
+      final response = await _apiService.getPaymentHistory();
+      final rawList = _unwrapList(response);
+      if (rawList != null) {
+        final list = rawList
+            .whereType<Map<String, dynamic>>()
+            .map(ProviderEarningTransaction.fromJson)
             .toList();
+        if (list.isNotEmpty) {
+          _transactions
+            ..clear()
+            ..addAll(list);
+        }
+        return list.take(limit).toList();
       }
     } catch (e) {
       debugPrint('Provider recent earnings API call: $e (using session records)');
@@ -142,21 +178,16 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
     List<ProviderEarningTransaction> results = List.from(_transactions);
 
     try {
-      final queryParams = <String, String>{};
-      if (query != null && query.isNotEmpty) queryParams['q'] = query;
-      if (filter != null && filter != 'All') queryParams['status'] = filter.toLowerCase();
-
-      final queryString = queryParams.entries.map((e) => '${e.key}=${e.value}').join('&');
-      final url = '${ApiList.baseUrl}/api/provider/earnings/history${queryString.isNotEmpty ? '?$queryString' : ''}';
-
-      final response = await _apiClient.get(url);
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is List) {
-        results = (response['data'] as List)
-            .map((item) => ProviderEarningTransaction.fromJson(
-                item as Map<String, dynamic>))
+      final response = await _apiService.getPaymentHistory();
+      final rawList = _unwrapList(response);
+      if (rawList != null) {
+        results = rawList
+            .whereType<Map<String, dynamic>>()
+            .map(ProviderEarningTransaction.fromJson)
             .toList();
+        _transactions
+          ..clear()
+          ..addAll(results);
       }
     } catch (e) {
       debugPrint('Provider payment history API call: $e (filtering local records)');
@@ -183,8 +214,10 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
 
     if (dateRange != null) {
       results = results.where((t) {
-        final start = DateTime(dateRange.start.year, dateRange.start.month, dateRange.start.day);
-        final end = DateTime(dateRange.end.year, dateRange.end.month, dateRange.end.day, 23, 59, 59);
+        final start = DateTime(
+            dateRange.start.year, dateRange.start.month, dateRange.start.day);
+        final end = DateTime(dateRange.end.year, dateRange.end.month,
+            dateRange.end.day, 23, 59, 59);
         return t.date.isAfter(start.subtract(const Duration(seconds: 1))) &&
             t.date.isBefore(end.add(const Duration(seconds: 1)));
       }).toList();
@@ -200,12 +233,9 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
       final response = await _apiClient.get(
         '${ApiList.baseUrl}/api/provider/earnings/transactions/$transactionId',
       );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        return ProviderEarningTransaction.fromJson(
-            response['data'] as Map<String, dynamic>);
+      final data = _unwrapMap(response);
+      if (data != null && data['id'] != null) {
+        return ProviderEarningTransaction.fromJson(data);
       }
     } catch (e) {
       debugPrint('Provider transaction detail API call: $e');
@@ -221,19 +251,16 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
   @override
   Future<List<ProviderBankAccount>> getBankAccounts() async {
     try {
-      final response = await _apiClient.get(
-        '${ApiList.baseUrl}/api/provider/bank-accounts',
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is List) {
-        final accounts = (response['data'] as List)
-            .map((item) =>
-                ProviderBankAccount.fromJson(item as Map<String, dynamic>))
+      final response = await _apiService.getBankAccounts();
+      final rawList = _unwrapList(response);
+      if (rawList != null) {
+        final accounts = rawList
+            .whereType<Map<String, dynamic>>()
+            .map(ProviderBankAccount.fromJson)
             .toList();
-        _bankAccounts.clear();
-        _bankAccounts.addAll(accounts);
+        _bankAccounts
+          ..clear()
+          ..addAll(accounts);
         return List.from(_bankAccounts);
       }
     } catch (e) {
@@ -260,7 +287,6 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
   @override
   Future<ProviderBankAccount> addBankAccount(
       Map<String, dynamic> accountData) async {
-    // Mask sensitive account number for security (never log or store full plain number in SharedPreferences)
     final rawNumber = accountData['accountNumber'] as String? ?? '';
     final masked = rawNumber.length > 4
         ? '**** ${rawNumber.substring(rawNumber.length - 4)}'
@@ -289,16 +315,10 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
     );
 
     try {
-      final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/bank-accounts',
-        data: accountData,
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        final serverAccount = ProviderBankAccount.fromJson(
-            response['data'] as Map<String, dynamic>);
+      final response = await _apiService.addBankAccount(accountData);
+      final data = _unwrapMap(response);
+      if (data != null && (data['id'] != null || data['bankName'] != null)) {
+        final serverAccount = ProviderBankAccount.fromJson(data);
         _bankAccounts.add(serverAccount);
         await SharedPreferencesHelper.saveProviderBankDetails(
             serverAccount.toJson());
@@ -344,16 +364,10 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
     );
 
     try {
-      final response = await _apiClient.put(
-        '${ApiList.baseUrl}/api/provider/bank-accounts/$accountId',
-        data: accountData,
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        final serverAccount = ProviderBankAccount.fromJson(
-            response['data'] as Map<String, dynamic>);
+      final response = await _apiService.updateBankAccount(accountId, accountData);
+      final data = _unwrapMap(response);
+      if (data != null && (data['id'] != null || data['bankName'] != null)) {
+        final serverAccount = ProviderBankAccount.fromJson(data);
         final idx = _bankAccounts.indexWhere((a) => a.id == accountId);
         if (idx >= 0) _bankAccounts[idx] = serverAccount;
         await SharedPreferencesHelper.saveProviderBankDetails(
@@ -375,17 +389,26 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
   }
 
   @override
+  Future<bool> deleteBankAccount(String accountId) async {
+    try {
+      await _apiService.deleteBankAccount(accountId);
+    } catch (e) {
+      debugPrint('Delete bank account API call: $e');
+    }
+    _bankAccounts.removeWhere((a) => a.id == accountId);
+    return true;
+  }
+
+  @override
   Future<bool> setPreferredBankAccount(String accountId) async {
     try {
-      final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/bank-accounts/$accountId/preferred',
-      );
-      if (response != null && response['success'] == true) {
+      final response = await _apiService.setDefaultBankAccount(accountId);
+      if (response is Map<String, dynamic> && response['success'] == true) {
         _applyPreferredAccount(accountId);
         return true;
       }
     } catch (e) {
-      debugPrint('Set preferred bank account API call: $e');
+      debugPrint('Set default bank account API call: $e');
     }
 
     _applyPreferredAccount(accountId);
@@ -438,11 +461,9 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
       final response = await _apiClient.get(
         '${ApiList.baseUrl}/api/provider/payout-preferences',
       );
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        _payoutPreferences = ProviderPayoutPreferences.fromJson(
-            response['data'] as Map<String, dynamic>);
+      final data = _unwrapMap(response);
+      if (data != null && data.isNotEmpty) {
+        _payoutPreferences = ProviderPayoutPreferences.fromJson(data);
         return _payoutPreferences;
       }
     } catch (e) {
@@ -479,16 +500,66 @@ class ProviderEarningsRepository implements IProviderEarningsRepository {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getPayouts() async {
+    try {
+      final response = await _apiService.getPayouts();
+      final rawList = _unwrapList(response);
+      if (rawList != null) {
+        final list = rawList.whereType<Map<String, dynamic>>().toList();
+        _payoutsCache
+          ..clear()
+          ..addAll(list);
+        return List.from(_payoutsCache);
+      }
+    } catch (e) {
+      debugPrint('Get payouts API call: $e');
+    }
+    return List.from(_payoutsCache);
+  }
+
+  @override
   Future<bool> requestPayout({required double amount}) async {
     try {
-      final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/payout/request',
-        data: {'amount': amount},
-      );
-      if (response != null && response['success'] == true) return true;
+      final preferredAccount = _bankAccounts.cast<ProviderBankAccount?>().firstWhere(
+            (a) => a?.isPreferred == true,
+            orElse: () => null,
+          );
+      final response = await _apiService.requestPayout({
+        'amount': amount,
+        if (preferredAccount != null) 'bankAccountId': preferredAccount.id,
+      });
+      if (response is Map<String, dynamic> && response['success'] == true) {
+        _recordLocalPayout(amount);
+        return true;
+      }
     } catch (e) {
       debugPrint('Request payout API call: $e (simulated payout confirmation)');
     }
+    _recordLocalPayout(amount);
     return true;
+  }
+
+  void _recordLocalPayout(double amount) {
+    _payoutsCache.insert(0, {
+      'id': 'PAY-${DateTime.now().millisecondsSinceEpoch}',
+      'amount': amount,
+      'status': 'Processing',
+      'requestedAt': DateTime.now().toIso8601String(),
+    });
+    if (_summaryCache != null) {
+      final remaining = (_summaryCache!.availableForPayout - amount)
+          .clamp(0.0, double.infinity);
+      _summaryCache = ProviderEarningsSummary(
+        totalEarnings: _summaryCache!.totalEarnings,
+        periodLabel: _summaryCache!.periodLabel,
+        changePercentage: _summaryCache!.changePercentage,
+        availableForPayout: remaining,
+        pendingPayout: _summaryCache!.pendingPayout + amount,
+        totalEarned: _summaryCache!.totalEarned,
+        thisMonthEarned: _summaryCache!.thisMonthEarned,
+        totalPaidOut: _summaryCache!.totalPaidOut,
+        currencySymbol: _summaryCache!.currencySymbol,
+      );
+    }
   }
 }

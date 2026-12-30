@@ -143,7 +143,7 @@ class _ProviderFullCalendarScreenState
 
           // 4. FIXED PROVIDER BOTTOM NAVIGATION
           const ProviderBottomNavWidget(
-            currentIndex: 2, // Schedule / Calendar tab active
+            currentIndex: -1,
           ),
         ],
       ),

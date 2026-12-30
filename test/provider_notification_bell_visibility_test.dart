@@ -199,7 +199,7 @@ void main() {
       expect(find.byKey(const Key('provider_rfqs_back_button')), findsOneWidget);
     });
 
-    testWidgets('4. Provider Projects screen does NOT display notification bell icon', (tester) async {
+    testWidgets('4. Provider Projects screen renders header notification bell icon', (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -211,10 +211,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Bell key must not exist
-      expect(find.byKey(const Key('provider_btn_notifications_projects')), findsNothing);
-      expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
-      expect(find.byIcon(Icons.notifications_rounded), findsNothing);
+      // Bell key must exist in redesigned header
+      expect(find.byKey(const Key('provider_btn_notifications_projects')), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
 
       // Header back button & title must still be present
       expect(find.text('My Projects'), findsOneWidget);
@@ -354,7 +353,7 @@ void main() {
       expect(find.byIcon(Icons.notifications_rounded), findsNothing);
     });
 
-    testWidgets('12. Provider bottom navigation remains intact with 4 tabs', (tester) async {
+    testWidgets('12. Provider bottom navigation renders all five tabs', (tester) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -369,12 +368,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Earnings'), findsOneWidget);
-      expect(find.text('Schedule'), findsOneWidget);
+      expect(find.text('Jobs'), findsOneWidget);
+      expect(find.text('Projects'), findsOneWidget);
+      expect(find.text('earnings'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_home')), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_jobs')), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_projects')), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_earnings')), findsOneWidget);
-      expect(find.byKey(const Key('provider_bottom_nav_schedule')), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_profile')), findsOneWidget);
     });
 

@@ -130,7 +130,7 @@ class _ProviderBankPayoutScreenState extends State<ProviderBankPayoutScreen> {
         ],
       ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 3, // Profile tab is active
+        currentIndex: 4, // Profile tab is active
       ),
     );
   }
@@ -666,7 +666,7 @@ class _ProviderBankPayoutScreenState extends State<ProviderBankPayoutScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Fixora Provider Support is available at support@fixora.co.uk or +44 20 7123 4567.',
+                    'MasonBees Provider Support is available at support@masonbees.co.uk or +44 20 7123 4567.',
                     style:
                         GoogleFonts.poppins(color: Colors.white, fontSize: 13),
                   ),

@@ -101,14 +101,16 @@ void main() {
       expect(find.byKey(const Key('provider_services_coverage_footer')), findsOneWidget);
       expect(find.text('Securely managed by Versal Axis'), findsOneWidget);
 
-      // Bottom Navigation Bar with 4 tabs: Home, Jobs, Messages, Profile
+      // Bottom Navigation Bar with the shared five-tab layout
       expect(find.byType(ProviderBottomNavWidget), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_home')), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_jobs')), findsOneWidget);
       expect(find.text('Jobs'), findsOneWidget);
-      expect(find.byKey(const Key('provider_bottom_nav_messages')), findsOneWidget);
-      expect(find.text('Messages'), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_projects')), findsOneWidget);
+      expect(find.text('Projects'), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_earnings')), findsOneWidget);
+      expect(find.text('earnings'), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_profile')), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
     });
@@ -452,7 +454,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Check snackbar
-      expect(find.text('Services & coverage saved locally. Backend API integration is pending.'), findsOneWidget);
+      expect(find.text('Services & coverage saved successfully.'), findsOneWidget);
 
       // Verify SharedPreferencesHelper has stored the data
       final savedData = await SharedPreferencesHelper.getProviderServicesCoverage();
@@ -519,7 +521,7 @@ void main() {
       await tester.tap(find.byKey(const Key('provider_services_header_save_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Services & coverage saved locally. Backend API integration is pending.'), findsOneWidget);
+      expect(find.text('Services & coverage saved successfully.'), findsOneWidget);
     });
   });
 }

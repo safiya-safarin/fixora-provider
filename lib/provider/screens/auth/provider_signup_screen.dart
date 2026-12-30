@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/responsive_helper.dart';
+import '../../../shared/utils/shared_preferences_helper.dart';
+import '../home/provider_home_screen.dart';
 import 'provider_login_screen.dart';
 
 class ProviderSignupScreen extends StatefulWidget {
@@ -31,24 +35,40 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
   String? _passwordError;
   String? _confirmPasswordError;
   String? _termsError;
+  String? _authError;
+  bool _isConflictError = false;
 
   @override
   void initState() {
     super.initState();
     _emailController.addListener(() {
-      if (_emailError != null && _emailController.text.trim().isNotEmpty) {
-        setState(() => _emailError = null);
+      if ((_emailError != null || _authError != null) &&
+          _emailController.text.trim().isNotEmpty) {
+        setState(() {
+          _emailError = null;
+          _authError = null;
+          _isConflictError = false;
+        });
       }
     });
     _passwordController.addListener(() {
-      if (_passwordError != null && _passwordController.text.trim().isNotEmpty) {
-        setState(() => _passwordError = null);
+      if ((_passwordError != null || _authError != null) &&
+          _passwordController.text.trim().isNotEmpty) {
+        setState(() {
+          _passwordError = null;
+          _authError = null;
+          _isConflictError = false;
+        });
       }
     });
     _confirmPasswordController.addListener(() {
-      if (_confirmPasswordError != null &&
+      if ((_confirmPasswordError != null || _authError != null) &&
           _confirmPasswordController.text.trim().isNotEmpty) {
-        setState(() => _confirmPasswordError = null);
+        setState(() {
+          _confirmPasswordError = null;
+          _authError = null;
+          _isConflictError = false;
+        });
       }
     });
   }
@@ -63,8 +83,8 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
 
   bool _validateForm() {
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
-    final confirmPassword = _confirmPasswordController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
     String? emailErr;
     String? passwordErr;
@@ -79,8 +99,14 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
 
     if (password.isEmpty) {
       passwordErr = 'Password is required';
-    } else if (password.length < 6) {
-      passwordErr = 'Password must be at least 6 characters';
+    } else if (password.length < 8) {
+      passwordErr = 'Password must be at least 8 characters';
+    } else if (password.length > 128) {
+      passwordErr = 'Password must be at most 128 characters';
+    } else if (!RegExp(r'[A-Za-z]').hasMatch(password) ||
+        !RegExp(r'\d').hasMatch(password)) {
+      passwordErr =
+          'Password must contain at least one letter and one number';
     }
 
     if (confirmPassword.isEmpty) {
@@ -121,30 +147,122 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
     return true;
   }
 
+  void _navigateToLogin({String? initialEmail, bool hideSnackBar = false}) {
+    if (!mounted) return;
+    if (hideSnackBar) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => ProviderLoginScreen(initialEmail: initialEmail),
+      ),
+    );
+  }
+
   Future<void> _handleSignup() async {
     if (_isLoading) return;
     if (!_validateForm()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _authError = null;
+      _isConflictError = false;
+    });
 
     final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+    final prefix = email.split('@').first.trim();
+    final companyName = prefix.isNotEmpty ? prefix : 'MasonBees Provider';
+    final authProvider = context.read<AuthProvider>();
 
-    // Local validation succeeded. Do not call backend API or claim account created on backend.
-    await Future.delayed(const Duration(milliseconds: 150));
+    bool success = false;
+    String? storedToken;
+    try {
+      success = await authProvider.signup(
+        name: companyName,
+        phone: '',
+        email: email,
+        password: password,
+        confirmPassword: _confirmPasswordController.text,
+        termsAccepted: _agreeToTerms,
+        isProvider: true,
+      );
+      storedToken = await SharedPreferencesHelper.getToken();
+    } catch (_) {
+      success = false;
+    }
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
 
+    if (success) {
+      setState(() => _isLoading = false);
+
+      if (storedToken != null && storedToken.isNotEmpty) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const ProviderHomeScreen()),
+          (route) => false,
+        );
+        return;
+      }
+
+      final successMsg =
+          (authProvider.lastSignupResponse?.message.isNotEmpty ?? false)
+              ? authProvider.lastSignupResponse!.message
+              : 'Account created successfully. Please log in to continue.';
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            successMsg,
+            style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+          ),
+          backgroundColor: const Color(0xFF0F766E),
+        ),
+      );
+
+      _navigateToLogin(initialEmail: email);
+      return;
+    }
+
+    final rawError = authProvider.errorMessage?.trim() ?? '';
+    final normalizedRaw = rawError.toLowerCase();
+    final errorMessage = (normalizedRaw == 'server error' ||
+            normalizedRaw == 'internal server error.')
+        ? 'Unable to complete sign up right now. Please try again shortly.'
+        : (rawError.isNotEmpty
+            ? rawError
+            : 'Signup failed. Please check your details and try again.');
+
+    final isConflict =
+        authProvider.errorStatusCode == 409 ||
+        normalizedRaw.contains('already exists') ||
+        normalizedRaw.contains('already registered');
+
+    setState(() {
+      _isLoading = false;
+      _authError = errorMessage;
+      _isConflictError = isConflict;
+    });
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Registration details captured. Please log in to continue.'),
-        backgroundColor: Color(0xFF0F766E),
-      ),
-    );
-
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => ProviderLoginScreen(initialEmail: email),
+      SnackBar(
+        content: Text(
+          errorMessage,
+          style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+        ),
+        backgroundColor: const Color(0xFFE11D48),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        action: isConflict
+            ? SnackBarAction(
+                label: 'Log in',
+                textColor: Colors.white,
+                onPressed: () =>
+                    _navigateToLogin(initialEmail: email, hideSnackBar: true),
+              )
+            : null,
       ),
     );
   }
@@ -168,7 +286,7 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFAF6F0),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -236,11 +354,11 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
                     color: const Color(0xFF94A3B8),
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
 
                 // Main Form Card (matching right phone mockup with button inside card)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
@@ -651,8 +769,58 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
                         ),
                       ],
                       const SizedBox(height: 18),
+                      if (_authError != null) ...[
+                        Container(
+                          key: const Key('provider_signup_auth_error'),
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _authError!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  color: const Color(0xFFB91C1C),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              if (_isConflictError) ...[
+                                const SizedBox(height: 6),
+                                GestureDetector(
+                                  key: const Key(
+                                    'provider_signup_conflict_login_button',
+                                  ),
+                                  onTap: () => _navigateToLogin(
+                                    initialEmail:
+                                        _emailController.text.trim().toLowerCase(),
+                                    hideSnackBar: true,
+                                  ),
+                                  child: Text(
+                                    'Sign in to existing account →',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      color: const Color(0xFF0F766E),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
 
-                      // Primary Button inside card (matches right phone mockup: "Sign in" / "Sign Up")
+                      // Primary Button inside card (matches right phone mockup: "Sign in" / "Create Account")
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -664,7 +832,7 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                             shadowColor: const Color(0xFF0F766E).withValues(alpha: 0.3),
                           ),
@@ -690,12 +858,19 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 24),
 
                 // Bottom Login Switcher (matching mockup: "Don't have an account? Log in" / "Already have an account? Log in")
                 GestureDetector(
                   key: const Key('provider_goto_login_button'),
                   onTap: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    if (_authError != null || _isConflictError) {
+                      setState(() {
+                        _authError = null;
+                        _isConflictError = false;
+                      });
+                    }
                     if (Navigator.of(context).canPop()) {
                       Navigator.of(context).pop();
                     } else {
@@ -770,7 +945,7 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'fixora',
+          'masonbees',
           style: GoogleFonts.poppins(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -799,20 +974,28 @@ class _ProviderSignupScreenState extends State<ProviderSignupScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            icon,
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

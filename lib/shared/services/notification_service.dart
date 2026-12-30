@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../models/notification_model.dart';
 import '../repositories/notification_repository.dart';
 import '../utils/schedule_time_helper.dart';
+import '../utils/shared_preferences_helper.dart';
 import '../widgets/notification_message_card.dart';
 import 'notification_navigation_handler.dart';
 
@@ -15,8 +16,8 @@ import 'notification_navigation_handler.dart';
 const AndroidNotificationChannel _fixoraNotificationChannel =
     AndroidNotificationChannel(
       'fixora_high_importance', // id
-      'Fixora Notifications', // name
-      description: 'High priority notifications from Fixora', // description
+      'MasonBees Notifications', // name
+      description: 'High priority notifications from MasonBees', // description
       importance: Importance.max,
       playSound: true,
       enableVibration: true,
@@ -67,8 +68,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'fixora_high_importance',
-            'Fixora Notifications',
-            channelDescription: 'High priority notifications from Fixora',
+            'MasonBees Notifications',
+            channelDescription: 'High priority notifications from MasonBees',
             importance: Importance.max,
             priority: Priority.high,
             playSound: true,
@@ -279,7 +280,7 @@ class NotificationService {
     if (NotificationModel.isSiteVisitSchedulingType(rawType)) {
       return 'Site Visit Scheduling Requested';
     }
-    return 'Fixora Notification';
+    return 'MasonBees Notification';
   }
 
   static String formatNotificationBody(
@@ -415,8 +416,8 @@ class NotificationService {
           notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
               'fixora_high_importance',
-              'Fixora Notifications',
-              channelDescription: 'High priority notifications from Fixora',
+              'MasonBees Notifications',
+              channelDescription: 'High priority notifications from MasonBees',
               importance: Importance.max,
               priority: Priority.high,
               playSound: true,
@@ -468,6 +469,10 @@ class NotificationService {
 
   static Future<void> _registerTokenSafely(String token) async {
     try {
+      final authToken = await SharedPreferencesHelper.getToken();
+      if (authToken == null || authToken.trim().isEmpty) {
+        return;
+      }
       await _notificationRepository?.registerFcmToken(token);
       debugPrint('[FCM] Token registered');
     } catch (e) {

@@ -35,7 +35,7 @@ class ProviderPayoutDetailsScreen extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 1, // Earnings tab active as in reference design
+        currentIndex: 3, // Earnings tab active as in reference design
       ),
     );
   }
@@ -414,7 +414,7 @@ class ProviderPayoutDetailsScreen extends StatelessWidget {
                 ),
               ),
               content: Text(
-                'For questions or discrepancies regarding payout reference ${payout.payoutReference}, contact Fixora Provider Support at support@fixora.co.uk or call +44 20 7123 4567.',
+                'For questions or discrepancies regarding payout reference ${payout.payoutReference}, contact MasonBees Provider Support at support@masonbees.co.uk or call +44 20 7123 4567.',
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   color: const Color(0xFF64748B),

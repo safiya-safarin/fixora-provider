@@ -126,7 +126,7 @@ class _ProviderPayoutHistoryScreenState
         ),
       ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 1, // Earnings tab active in reference design
+        currentIndex: 3, // Earnings tab active in reference design
       ),
     );
   }

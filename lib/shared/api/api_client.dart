@@ -112,7 +112,7 @@ class ApiClient {
       debugPrint('HTTP Method: ${error.requestOptions.method}');
       debugPrint('Request URL: ${error.requestOptions.uri}');
       debugPrint('Status Code: ${error.response?.statusCode}');
-      debugPrint('Response Data: ${error.response?.data}');
+      debugPrint('Response Data: ${ApiInterceptor.sanitizeForLog(error.response?.data)}');
     }
 
     String message;
@@ -225,6 +225,8 @@ class ApiClient {
         return 'Conflict occurred.';
       case 422:
         return 'Validation Error.';
+      case 429:
+        return 'Too many attempts. Please try again later.';
       case 500:
         return 'Internal server error.';
       default:

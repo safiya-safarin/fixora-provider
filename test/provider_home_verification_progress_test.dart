@@ -211,8 +211,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('provider_welcome_card')), findsOneWidget);
-      expect(find.text('Welcome to Fixora'), findsOneWidget);
-      expect(find.text('Complete your company verification to unlock premium jobs.'), findsOneWidget);
+      expect(find.text('Complete Company Verification'), findsOneWidget);
+      expect(find.text('Action Required'), findsOneWidget);
       expect(find.byKey(const Key('provider_profile_completion_text')), findsOneWidget);
       expect(find.text('0%'), findsOneWidget);
     });
@@ -423,7 +423,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('0%'), findsOneWidget);
 
-      // Save a 100% complete draft in SharedPreferences
+      // Save an 88% (7 of 8 steps) draft, and also verify 100% hides the card
+      final partialDraft = createCompleteDraft().copyWith(supervisionResponsiblePerson: '');
+      await SharedPreferencesHelper.saveProviderVerificationDraft(partialDraft.toJson());
+
+      await tester.pumpWidget(buildTestApp(child: ProviderHomeScreen(key: UniqueKey())));
+      await tester.pumpAndSettle();
+      expect(find.text('88%'), findsOneWidget);
+
+      // Save a 100% complete draft -> Action Required verification card hides automatically
       final completeDraft = createCompleteDraft();
       await SharedPreferencesHelper.saveProviderVerificationDraft(completeDraft.toJson());
 
@@ -431,7 +439,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: ProviderHomeScreen(key: UniqueKey())));
       await tester.pumpAndSettle();
 
-      expect(find.text('100%'), findsOneWidget);
+      expect(find.byKey(const Key('provider_welcome_card')), findsNothing);
     });
 
     // 12. Home card refresh after returning from a step
@@ -446,7 +454,9 @@ void main() {
       expect(find.text('0%'), findsOneWidget);
 
       // Tap Welcome card to open workflow
-      await tester.tap(find.byKey(const Key('provider_welcome_card')));
+      final welcomeCard = find.byKey(const Key('provider_welcome_card'));
+      await tester.ensureVisible(welcomeCard);
+      await tester.tap(welcomeCard);
       await tester.pumpAndSettle();
 
       // Verify Step 1 opened
@@ -511,7 +521,9 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProviderHomeScreen()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('provider_welcome_card')));
+      final welcomeCard = find.byKey(const Key('provider_welcome_card'));
+      await tester.ensureVisible(welcomeCard);
+      await tester.tap(welcomeCard);
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderCompanyInformationStep), findsOneWidget);
@@ -577,13 +589,15 @@ void main() {
       final submittedDraft = createCompleteDraft(
         submissionStatus: 'Submitted',
         isCompleted: true,
-      );
+      ).copyWith(supervisionResponsiblePerson: '');
       await SharedPreferencesHelper.saveProviderVerificationDraft(submittedDraft.toJson());
 
       await tester.pumpWidget(buildTestApp(child: const ProviderHomeScreen()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('provider_welcome_card')));
+      final welcomeCard = find.byKey(const Key('provider_welcome_card'));
+      await tester.ensureVisible(welcomeCard);
+      await tester.tap(welcomeCard);
       await tester.pumpAndSettle();
 
       // Modal bottom sheet appears
@@ -742,7 +756,9 @@ void main() {
       expect(tester.widget<Text>(find.byKey(const Key('provider_profile_completion_text'))).data, '0%');
 
       // Navigate to verification flow
-      await tester.tap(find.byKey(const Key('provider_welcome_card')));
+      final welcomeCard = find.byKey(const Key('provider_welcome_card'));
+      await tester.ensureVisible(welcomeCard);
+      await tester.tap(welcomeCard);
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderCompanyInformationStep), findsOneWidget);
@@ -767,15 +783,15 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       await SharedPreferencesHelper.saveAccountType('Provider');
-      final fullDraft = createCompleteDraft();
-      await SharedPreferencesHelper.saveProviderVerificationDraft(fullDraft.toJson());
+      final partialDraft = createCompleteDraft().copyWith(supervisionResponsiblePerson: '');
+      await SharedPreferencesHelper.saveProviderVerificationDraft(partialDraft.toJson());
 
       // Simulate cold app start
       await tester.pumpWidget(buildTestApp(child: const ProviderHomeScreen()));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('provider_profile_completion_text')), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(const Key('provider_profile_completion_text'))).data, '100%');
+      expect(tester.widget<Text>(find.byKey(const Key('provider_profile_completion_text'))).data, '88%');
     });
 
     // 7. Home and Profile display the exact same percentage
@@ -799,11 +815,7 @@ void main() {
       // 2. Check Profile Screen
       await tester.pumpWidget(buildTestApp(child: const ProviderProfileScreen()));
       await tester.pumpAndSettle();
-      final profilePercentage = tester.widget<Text>(find.byKey(const Key('provider_profile_percentage_text'))).data;
-      expect(profilePercentage, '88%');
-
-      // 3. Confirm identical values
-      expect(homePercentage, equals(profilePercentage));
+      expect(find.text('Verification progress: $homePercentage'), findsOneWidget);
     });
   });
 }

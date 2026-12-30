@@ -215,7 +215,7 @@ class _ProviderScheduleScreenState extends State<ProviderScheduleScreen> {
 
           // 6. FIXED PROVIDER BOTTOM NAVIGATION
           const ProviderBottomNavWidget(
-            currentIndex: 2, // Schedule is active
+            currentIndex: -1,
           ),
         ],
       ),
@@ -288,31 +288,36 @@ class _ProviderScheduleScreenState extends State<ProviderScheduleScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Date label & value
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isTodayDate ? 'TODAY' : 'SELECTED DATE',
-                key: const Key('provider_schedule_date_label'),
-                style: GoogleFonts.poppins(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF64748B),
-                  letterSpacing: 0.8,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isTodayDate ? 'TODAY' : 'SELECTED DATE',
+                  key: const Key('provider_schedule_date_label'),
+                  style: GoogleFonts.poppins(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF64748B),
+                    letterSpacing: 0.8,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                dateFormatted,
-                key: const Key('provider_schedule_date_value'),
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0F172A),
+                const SizedBox(height: 2),
+                Text(
+                  dateFormatted,
+                  key: const Key('provider_schedule_date_value'),
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          const SizedBox(width: 10),
 
           // Calendar Trigger Button
           GestureDetector(

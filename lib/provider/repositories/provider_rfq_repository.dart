@@ -31,11 +31,21 @@ class ProviderRfqRepository implements IProviderRfqRepository {
   Future<List<ProviderRfqModel>> getProviderRfqs({String tab = 'new'}) async {
     final List<ProviderRfqModel> backendList = [];
 
-    // 1. Attempt to fetch from backend provider RFQ endpoint
+    // 1. Attempt to fetch from confirmed Provider Jobs endpoint
     try {
-      final response = await _apiClient.get('${ApiList.baseUrl}/api/provider/rfqs');
-      if (response != null && response['success'] == true && response['data'] is List) {
-        for (final item in response['data']) {
+      final response = await _apiClient.get(
+        ApiList.providerJobsApi,
+        queryParameters: {'category': 'All', 'page': 1, 'limit': 20},
+      );
+      final rawList = response is List
+          ? response
+          : (response is Map<String, dynamic> && response['data'] is List
+              ? response['data'] as List
+              : (response is Map<String, dynamic> && response['jobs'] is List
+                  ? response['jobs'] as List
+                  : null));
+      if (rawList != null) {
+        for (final item in rawList) {
           if (item is Map<String, dynamic>) {
             final model = ProviderRfqModel.fromJson(item);
             _sessionCache[model.id] = model;
@@ -109,13 +119,18 @@ class ProviderRfqRepository implements IProviderRfqRepository {
       return _sessionCache[rfqId]!;
     }
 
-    // Attempt backend fetch
+    // Attempt backend fetch from Provider job details endpoint
     try {
-      final response = await _apiClient.get('${ApiList.baseUrl}/api/provider/rfqs/$rfqId');
-      if (response != null && response['success'] == true && response['data'] is Map<String, dynamic>) {
-        final model = ProviderRfqModel.fromJson(response['data'] as Map<String, dynamic>);
-        _sessionCache[model.id] = model;
-        return model;
+      final response = await _apiClient.get(ApiList.providerJobDetailsApi(rfqId));
+      if (response is Map<String, dynamic>) {
+        final raw = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (raw.isNotEmpty && (raw['id'] != null || raw['_id'] != null)) {
+          final model = ProviderRfqModel.fromJson(raw);
+          _sessionCache[model.id] = model;
+          return model;
+        }
       }
     } catch (e) {
       debugPrint('Provider RFQ details fetch failed: $e');
@@ -136,11 +151,11 @@ class ProviderRfqRepository implements IProviderRfqRepository {
   Future<void> declineRfq(String rfqId, {String? reason}) async {
     _declinedIds.add(rfqId);
 
-    // Call backend endpoint if available
+    // Call confirmed backend decline job endpoint if available
     try {
-      await _apiClient.put(
-        '${ApiList.baseUrl}/api/provider/rfqs/$rfqId/decline',
-        data: reason != null ? {'rejectionReason': reason} : null,
+      await _apiClient.post(
+        ApiList.providerDeclineJobApi(rfqId),
+        data: reason != null ? {'reason': reason} : null,
       );
     } catch (e) {
       debugPrint('Server decline note: $e (declined locally in session)');
@@ -179,13 +194,16 @@ class ProviderRfqRepository implements IProviderRfqRepository {
       ProviderAvailabilitySubmission submission) async {
     try {
       final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/rfqs/${submission.rfqId}/confirm-availability',
+        ApiList.providerAcceptJobApi(submission.rfqId),
         data: submission.toJson(),
       );
 
-      if (response != null && response['success'] == true && response['data'] != null) {
-        final assigned = ProviderAssignedProjectModel.fromJson(
-            response['data'] as Map<String, dynamic>);
+      if (response is Map<String, dynamic> &&
+          (response['success'] == true || response['data'] != null)) {
+        final payload = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        final assigned = ProviderAssignedProjectModel.fromJson(payload);
         _assignedProjects[submission.rfqId] = assigned;
         return assigned;
       }

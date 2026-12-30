@@ -3,23 +3,19 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Reusable project count summary card widget matching the top 3 cards in the mockup
 class ProviderProjectSummaryCard extends StatelessWidget {
-  final IconData icon;
-  final Color iconBgColor;
-  final Color iconColor;
   final int count;
   final String label;
   final Color dotColor;
+  final String? badgeText;
   final VoidCallback onTap;
   final Key? cardKey;
 
   const ProviderProjectSummaryCard({
     super.key,
-    required this.icon,
-    required this.iconBgColor,
-    required this.iconColor,
     required this.count,
     required this.label,
     required this.dotColor,
+    this.badgeText,
     required this.onTap,
     this.cardKey,
   });
@@ -32,75 +28,85 @@ class ProviderProjectSummaryCard extends StatelessWidget {
       child: InkWell(
         key: cardKey,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          height: 82,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF1F5F9)),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFEDEAE4)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+                color: const Color(0xFF0F172A).withOpacity(0.035),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Icon container
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: iconBgColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 16,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Count text (e.g. 08, 03, 12)
-              Text(
-                countText,
-                style: GoogleFonts.poppins(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 4),
-
-              // Dot + Label
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: dotColor,
-                      shape: BoxShape.circle,
+                  Expanded(
+                    child: Text(
+                      countText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 21,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Flexible(
+                  if (badgeText != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE7F7F1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        badgeText!,
+                        style: GoogleFonts.poppins(
+                          fontSize: 7,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F766E),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Row(
+                children: [
+                  if (badgeText == null)
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  if (badgeText == null) const SizedBox(width: 5),
+                  Expanded(
                     child: Text(
                       label,
-                      style: GoogleFonts.poppins(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                        color: dotColor,
-                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 9,
+                        height: 1.15,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF64748B),
+                      ),
                     ),
                   ),
                 ],
@@ -112,4 +118,3 @@ class ProviderProjectSummaryCard extends StatelessWidget {
     );
   }
 }
-

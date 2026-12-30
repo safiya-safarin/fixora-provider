@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../models/provider_execution_models.dart';
 import '../../models/provider_project_model.dart';
 import '../../repositories/provider_execution_repository.dart';
+import '../../widgets/amazon_promo_banner.dart';
 import '../../widgets/provider_bottom_nav_widget.dart';
 import 'provider_payment_status_screen.dart';
 
@@ -27,13 +28,13 @@ class ProviderRequestPaymentScreen extends StatefulWidget {
     this.filePickerOverride,
   });
 
-  static const Color _tealColor = Color(0xFF0D6B5C);
+  static const Color _tealColor = Color(0xFF0F766E);
   static const Color _lightMint = Color(0xFFE8F5F1);
   static const Color _darkNavy = Color(0xFF0F172A);
   static const Color _bodyGrey = Color(0xFF6B7280);
   static const Color _labelGrey = Color(0xFF94A3B8);
   static const Color _borderColor = Color(0xFFE2E8F0);
-  static const Color _backgroundColor = Color(0xFFF8F9FA);
+  static const Color _backgroundColor = Color(0xFFFAF6F0);
 
   @override
   State<ProviderRequestPaymentScreen> createState() =>
@@ -45,8 +46,9 @@ class _ProviderRequestPaymentScreenState
   late final IProviderExecutionRepository _repository;
   ProviderProjectModel? _project;
 
-  final TextEditingController _invoiceNumberCtrl =
-      TextEditingController(text: 'INV-2026-001');
+  final TextEditingController _invoiceNumberCtrl = TextEditingController(
+    text: 'INV-2026-001',
+  );
   final TextEditingController _descriptionCtrl = TextEditingController();
   DateTime _selectedDate = DateTime(2026, 11, 10);
 
@@ -56,11 +58,12 @@ class _ProviderRequestPaymentScreenState
   bool _isSubmitting = false;
   String? _validationError;
 
-  // Calculation figures
-  final double _totalAmount = 1500.0;
+  // Calculation figures derived from project when available
+  double get _totalAmount => _project?.agreedValue ?? 1500.0;
   final double _advanceReceived = 900.0;
 
-  double get _remainingBalance => _totalAmount - _advanceReceived;
+  double get _remainingBalance =>
+      (_totalAmount - _advanceReceived).clamp(0.0, double.infinity);
 
   @override
   void initState() {
@@ -225,6 +228,18 @@ class _ProviderRequestPaymentScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const AmazonPromoBanner(),
+              const SizedBox(height: 12),
+              Text(
+                'Submit your payment request for the completed project.',
+                style: GoogleFonts.poppins(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: ProviderRequestPaymentScreen._bodyGrey,
+                ),
+              ),
+              const SizedBox(height: 16),
+
               // 1. Project Summary Card
               _buildProjectSummaryCard(),
 
@@ -284,8 +299,7 @@ class _ProviderRequestPaymentScreenState
           ),
         ),
       ),
-      bottomNavigationBar:
-          const ProviderBottomNavWidget(currentIndex: 0),
+      bottomNavigationBar: const ProviderBottomNavWidget(currentIndex: 3),
     );
   }
 
@@ -321,16 +335,6 @@ class _ProviderRequestPaymentScreenState
                           color: ProviderRequestPaymentScreen._darkNavy,
                         ),
                       ),
-                      Text(
-                        'Submit your payment request for the completed project.',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: ProviderRequestPaymentScreen._bodyGrey,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -356,7 +360,7 @@ class _ProviderRequestPaymentScreenState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: ProviderRequestPaymentScreen._borderColor),
         boxShadow: [
           BoxShadow(
@@ -397,8 +401,10 @@ class _ProviderRequestPaymentScreenState
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(12),
@@ -431,26 +437,30 @@ class _ProviderRequestPaymentScreenState
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'CLIENT',
-                    style: GoogleFonts.poppins(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: ProviderRequestPaymentScreen._labelGrey,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CLIENT',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: ProviderRequestPaymentScreen._labelGrey,
+                      ),
                     ),
-                  ),
-                  Text(
-                    client,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: ProviderRequestPaymentScreen._darkNavy,
+                    Text(
+                      client,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: ProviderRequestPaymentScreen._darkNavy,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -463,7 +473,7 @@ class _ProviderRequestPaymentScreenState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: ProviderRequestPaymentScreen._borderColor),
         boxShadow: [
           BoxShadow(
@@ -486,12 +496,19 @@ class _ProviderRequestPaymentScreenState
             ),
           ),
           const SizedBox(height: 12),
-          _buildRow('Total Project Amount', '£1,500.00',
-              isBold: true, key: const Key('provider_text_total_amount')),
+          _buildRow(
+            'Total Project Amount',
+            '£1,500.00',
+            isBold: true,
+            key: const Key('provider_text_total_amount'),
+          ),
           const SizedBox(height: 8),
-          _buildRow('Advance Payment Received', '- £900.00',
-              valueColor: const Color(0xFFEF4444),
-              key: const Key('provider_text_advance_received')),
+          _buildRow(
+            'Advance Payment Received',
+            '- £900.00',
+            valueColor: const Color(0xFFEF4444),
+            key: const Key('provider_text_advance_received'),
+          ),
           const Divider(height: 20),
           _buildRow(
             'Remaining Balance',
@@ -505,19 +522,28 @@ class _ProviderRequestPaymentScreenState
     );
   }
 
-  Widget _buildRow(String label, String value,
-      {bool isBold = false, Color? valueColor, Key? key}) {
+  Widget _buildRow(
+    String label,
+    String value, {
+    bool isBold = false,
+    Color? valueColor,
+    Key? key,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            color: isBold
-                ? ProviderRequestPaymentScreen._darkNavy
-                : ProviderRequestPaymentScreen._bodyGrey,
-            fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              color: isBold
+                  ? ProviderRequestPaymentScreen._darkNavy
+                  : ProviderRequestPaymentScreen._bodyGrey,
+              fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
+            ),
           ),
         ),
         Text(
@@ -539,7 +565,7 @@ class _ProviderRequestPaymentScreenState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: ProviderRequestPaymentScreen._borderColor),
         boxShadow: [
           BoxShadow(
@@ -582,12 +608,15 @@ class _ProviderRequestPaymentScreenState
               color: ProviderRequestPaymentScreen._darkNavy,
             ),
             decoration: InputDecoration(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: const BorderSide(
-                    color: ProviderRequestPaymentScreen._borderColor),
+                  color: ProviderRequestPaymentScreen._borderColor,
+                ),
               ),
             ),
           ),
@@ -612,7 +641,8 @@ class _ProviderRequestPaymentScreenState
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               decoration: BoxDecoration(
                 border: Border.all(
-                    color: ProviderRequestPaymentScreen._borderColor),
+                  color: ProviderRequestPaymentScreen._borderColor,
+                ),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -656,12 +686,15 @@ class _ProviderRequestPaymentScreenState
             decoration: InputDecoration(
               hintText: 'Add any details regarding this payment request...',
               hintStyle: GoogleFonts.poppins(fontSize: 12, color: Colors.grey),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: const BorderSide(
-                    color: ProviderRequestPaymentScreen._borderColor),
+                  color: ProviderRequestPaymentScreen._borderColor,
+                ),
               ),
             ),
           ),
@@ -697,8 +730,11 @@ class _ProviderRequestPaymentScreenState
                     ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.picture_as_pdf_rounded,
-                              color: Color(0xFFDC2626), size: 20),
+                          const Icon(
+                            Icons.picture_as_pdf_rounded,
+                            color: Color(0xFFDC2626),
+                            size: 20,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             _uploadedInvoiceName!,
@@ -711,8 +747,11 @@ class _ProviderRequestPaymentScreenState
                           const SizedBox(width: 8),
                           IconButton(
                             key: const Key('provider_btn_remove_invoice'),
-                            icon: const Icon(Icons.close_rounded,
-                                size: 18, color: Colors.grey),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: Colors.grey,
+                            ),
                             onPressed: () {
                               setState(() {
                                 _uploadedInvoiceName = null;
@@ -734,20 +773,27 @@ class _ProviderRequestPaymentScreenState
                                   color: const Color(0xFFFEE2E2),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Icon(Icons.picture_as_pdf,
-                                    size: 16, color: Color(0xFFDC2626)),
+                                child: const Icon(
+                                  Icons.picture_as_pdf,
+                                  size: 16,
+                                  color: Color(0xFFDC2626),
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Container(
                                 width: 28,
                                 height: 28,
                                 decoration: BoxDecoration(
-                                  color: ProviderRequestPaymentScreen._lightMint,
+                                  color:
+                                      ProviderRequestPaymentScreen._lightMint,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Icon(Icons.upload_file_rounded,
-                                    size: 16,
-                                    color: ProviderRequestPaymentScreen._tealColor),
+                                child: const Icon(
+                                  Icons.upload_file_rounded,
+                                  size: 16,
+                                  color:
+                                      ProviderRequestPaymentScreen._tealColor,
+                                ),
                               ),
                             ],
                           ),
@@ -773,7 +819,7 @@ class _ProviderRequestPaymentScreenState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: ProviderRequestPaymentScreen._borderColor),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -782,11 +828,15 @@ class _ProviderRequestPaymentScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Amount Already Received',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: ProviderRequestPaymentScreen._bodyGrey,
+              Expanded(
+                child: Text(
+                  'Amount Already Received',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: ProviderRequestPaymentScreen._bodyGrey,
+                  ),
                 ),
               ),
               Text(
@@ -803,12 +853,16 @@ class _ProviderRequestPaymentScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Amount Requested Now',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: ProviderRequestPaymentScreen._tealColor,
+              Expanded(
+                child: Text(
+                  'Amount Requested Now',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: ProviderRequestPaymentScreen._tealColor,
+                  ),
                 ),
               ),
               Text(
@@ -825,12 +879,16 @@ class _ProviderRequestPaymentScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'TOTAL PROJECT VALUE',
-                style: GoogleFonts.poppins(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: ProviderRequestPaymentScreen._labelGrey,
+              Expanded(
+                child: Text(
+                  'TOTAL PROJECT VALUE',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: ProviderRequestPaymentScreen._labelGrey,
+                  ),
                 ),
               ),
               Text(
@@ -848,4 +906,3 @@ class _ProviderRequestPaymentScreenState
     );
   }
 }
-

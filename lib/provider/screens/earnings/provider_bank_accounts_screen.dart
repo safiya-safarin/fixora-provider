@@ -77,6 +77,25 @@ class _ProviderBankAccountsScreenState
     }
   }
 
+  Future<void> _handleDeleteAccount(ProviderBankAccount acc) async {
+    final repo = _repository;
+    if (repo is IProviderBankAccountControls) {
+      final success = await repo.deleteBankAccount(acc.id);
+      if (success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Bank account removed.',
+              style: GoogleFonts.poppins(),
+            ),
+            backgroundColor: ProviderBankAccountsScreen._tealColor,
+          ),
+        );
+        await _loadAccounts();
+      }
+    }
+  }
+
   Future<void> _handleSetPreferred(String accountId) async {
     final success = await _repository.setPreferredBankAccount(accountId);
     if (success && mounted) {
@@ -230,7 +249,7 @@ class _ProviderBankAccountsScreenState
               ),
             ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 1,
+        currentIndex: 3,
       ),
     );
   }
@@ -483,6 +502,19 @@ class _ProviderBankAccountsScreenState
                       ),
                     ),
                   ),
+                ),
+              ],
+              if (!acc.isPreferred) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  key: Key('provider_accounts_btn_delete_${acc.id}'),
+                  onPressed: () => _handleDeleteAccount(acc),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: ProviderBankAccountsScreen._redColor,
+                    size: 20,
+                  ),
+                  tooltip: 'Remove bank account',
                 ),
               ],
             ],

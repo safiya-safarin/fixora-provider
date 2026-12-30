@@ -317,7 +317,7 @@ class _ProviderPaymentHistoryScreenState
               ),
             ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 1,
+        currentIndex: 3,
       ),
     );
   }
@@ -430,44 +430,48 @@ class _ProviderPaymentHistoryScreenState
   Widget _buildFilterTabs() {
     const tabs = ['All', 'Paid', 'Processing', 'Pending'];
 
-    return Row(
-      children: tabs.map((tab) {
-        final isSelected = _selectedFilter == tab;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: GestureDetector(
-            key: Key('provider_tab_${tab.toLowerCase()}'),
-            onTap: () {
-              setState(() => _selectedFilter = tab);
-              _loadTransactions();
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? ProviderPaymentHistoryScreen._tealColor
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: tabs.map((tab) {
+          final isSelected = _selectedFilter == tab;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              key: Key('provider_tab_${tab.toLowerCase()}'),
+              onTap: () {
+                setState(() => _selectedFilter = tab);
+                _loadTransactions();
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
                   color: isSelected
                       ? ProviderPaymentHistoryScreen._tealColor
-                      : ProviderPaymentHistoryScreen._borderColor,
+                      : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected
+                        ? ProviderPaymentHistoryScreen._tealColor
+                        : ProviderPaymentHistoryScreen._borderColor,
+                  ),
                 ),
-              ),
-              child: Text(
-                tab,
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected
-                      ? Colors.white
-                      : ProviderPaymentHistoryScreen._bodyGrey,
+                child: Text(
+                  tab,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected
+                        ? Colors.white
+                        : ProviderPaymentHistoryScreen._bodyGrey,
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-      }).toList(),
+          );
+        }).toList(),
+      ),
     );
   }
 

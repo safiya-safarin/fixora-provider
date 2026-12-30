@@ -66,9 +66,9 @@ class ProviderDemoProfile {
   final bool isVerified;
 
   const ProviderDemoProfile({
-    this.companyName = 'Fixora Pro Services Ltd',
+    this.companyName = 'MasonBees Pro Services Ltd',
     this.contactPerson = 'Alex Thompson',
-    this.email = 'contact@fixorapro.com',
+    this.email = 'contact@masonbeespro.com',
     this.phone = '+44 20 7123 4567',
     this.location = 'London',
     this.address = '123 Business Way, Greater London, W1B 2BC',

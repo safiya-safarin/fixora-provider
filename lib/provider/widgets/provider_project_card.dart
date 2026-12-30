@@ -26,31 +26,45 @@ class ProviderProjectCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUpcoming = project.status == ProviderProjectStatus.upcoming;
-    final isActive = project.status == ProviderProjectStatus.inProgress ||
+    final isActive =
+        project.status == ProviderProjectStatus.inProgress ||
         project.status == ProviderProjectStatus.onHold;
     final isCompleted = project.status == ProviderProjectStatus.completed;
 
     String dateDisplay = '';
     if (isUpcoming && project.scheduledDateTime != null) {
-      dateDisplay = project.formattedScheduledDateTime;
+      dateDisplay = project.formattedScheduledDateTime.replaceFirst(
+        ' - ',
+        ' • ',
+      );
     } else if (isCompleted && project.completionDate != null) {
-      dateDisplay = project.formattedCompletionDate;
-    } else if (project.startDate != null) {
-      dateDisplay = project.formattedStartDate;
+      dateDisplay = 'Completed on ${project.formattedCompletionDate}';
+    } else if (isActive && project.startDate != null) {
+      dateDisplay = 'Due: ${project.formattedStartDate}';
     }
+    final cardColor = isActive
+        ? const Color(0xFFF1FAF7)
+        : isCompleted
+        ? const Color(0xFFFAF8FE)
+        : Colors.white;
+    final cardBorderColor = isActive
+        ? const Color(0xFFDCEFE8)
+        : isCompleted
+        ? const Color(0xFFEDE7F7)
+        : const Color(0xFFF1EEE8);
 
     return Container(
       key: Key('provider_project_card_${project.id}'),
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cardBorderColor),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF0F172A).withOpacity(0.025),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -58,13 +72,12 @@ class ProviderProjectCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(24),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Row: Status Badge(s) + Chevron Right
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -79,93 +92,101 @@ class ProviderProjectCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // Title: Project Name
                 Text(
                   project.title,
                   key: Key('provider_project_title_${project.id}'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    fontSize: 15.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: _darkNavy,
                   ),
                 ),
-                const SizedBox(height: 3),
-
-                // Client Name
+                const SizedBox(height: 2),
                 Text(
-                  project.clientName,
+                  '${project.clientName} • ${project.siteLocation}',
                   key: Key('provider_project_client_${project.id}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: _labelGrey,
+                    fontSize: 11,
+                    color: _textGrey,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 10),
-
-                // Location + Date row
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 14,
-                      color: _labelGrey,
+                if (dateDisplay.isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      project.siteLocation,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.78),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: cardBorderColor),
+                    ),
+                    child: Text(
+                      dateDisplay,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
-                        fontSize: 12,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
                         color: _textGrey,
                       ),
                     ),
-                    if (dateDisplay.isNotEmpty) ...[
-                      const SizedBox(width: 12),
-                      const Icon(
-                        Icons.access_time_rounded,
-                        size: 14,
-                        color: _labelGrey,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
+                  ),
+                ],
+
+                if (isActive && project.progressPercentage != null) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
                         child: Text(
-                          dateDisplay,
+                          'Work Progress',
                           style: GoogleFonts.poppins(
-                            fontSize: 12,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
                             color: _textGrey,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-
-                // Progress Bar (if active and progress is available)
-                if (isActive && project.progressPercentage != null) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'WORK PROGRESS',
-                        style: GoogleFonts.poppins(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: _labelGrey,
                         ),
                       ),
                       Text(
                         '${project.progressPercentage}%',
-                        key: Key('provider_project_progress_text_${project.id}'),
+                        key: Key(
+                          'provider_project_progress_text_${project.id}',
+                        ),
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: _darkNavy,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: onTap,
+                        style: TextButton.styleFrom(
+                          foregroundColor: _tealColor,
+                          backgroundColor: const Color(0xFFE4F4EF),
+                          minimumSize: Size.zero,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          'Update',
+                          style: GoogleFonts.poppins(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -175,28 +196,34 @@ class ProviderProjectCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       key: Key('provider_project_progress_bar_${project.id}'),
-                      value: (project.progressPercentage! / 100).clamp(0.0, 1.0),
+                      value: (project.progressPercentage! / 100).clamp(
+                        0.0,
+                        1.0,
+                      ),
                       minHeight: 5,
                       backgroundColor: const Color(0xFFE2E8F0),
-                      valueColor: const AlwaysStoppedAnimation<Color>(_tealColor),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        _tealColor,
+                      ),
                     ),
                   ),
                 ],
 
-                // Start Job button (if upcoming)
                 if (isUpcoming && onStartJob != null) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     height: 44,
                     child: ElevatedButton(
                       key: Key('provider_btn_start_job_${project.id}'),
-                      onPressed: isStartingJob ? null : () => onStartJob!(project),
+                      onPressed: isStartingJob
+                          ? null
+                          : () => onStartJob!(project),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _tealColor,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(24),
                         ),
                         elevation: 0,
                       ),
@@ -209,63 +236,73 @@ class ProviderProjectCard extends StatelessWidget {
                                 color: Colors.white,
                               ),
                             )
-                          : Text(
-                              'Start Job',
-                              style: GoogleFonts.poppins(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
+                                Text(
+                                  'Start Job',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                     ),
                   ),
                 ],
 
-                const SizedBox(height: 14),
-                const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                const SizedBox(height: 10),
-
-                // Bottom Row: SERVICE & TEAM
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: Color(0xFFECE8E2)),
+                const SizedBox(height: 9),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Service Info
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'SERVICE',
-                          style: GoogleFonts.poppins(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                            color: _labelGrey,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'SERVICE',
+                            style: GoogleFonts.poppins(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: _labelGrey,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          project.serviceCategory,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: _darkNavy,
+                          const SizedBox(height: 2),
+                          Text(
+                            project.serviceCategory,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _darkNavy,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-
-                    // Team Avatar / Indicator
+                    const SizedBox(width: 12),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'TEAM',
                           style: GoogleFonts.poppins(
-                            fontSize: 9,
+                            fontSize: 8,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
+                            letterSpacing: 0.6,
                             color: _labelGrey,
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         _buildTeamAvatar(project),
                       ],
                     ),
@@ -288,8 +325,8 @@ class ProviderProjectCard extends StatelessWidget {
       );
     }
 
-    final initials = project.assignedTeamName != null &&
-            project.assignedTeamName!.isNotEmpty
+    final initials =
+        project.assignedTeamName != null && project.assignedTeamName!.isNotEmpty
         ? project.assignedTeamName!.trim()[0].toUpperCase()
         : 'T';
 
@@ -307,4 +344,3 @@ class ProviderProjectCard extends StatelessWidget {
     );
   }
 }
-

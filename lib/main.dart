@@ -10,12 +10,14 @@ import 'shared/constants/app_languages.dart';
 import 'shared/screens/auth/splash_screen.dart';
 import 'shared/constants/app_colors.dart';
 import 'shared/api/api_client.dart';
+import 'shared/api/api_interceptor.dart';
 import 'shared/services/auth_service.dart';
 import 'shared/repositories/auth_repository.dart';
 import 'shared/providers/auth_provider.dart';
 import 'shared/repositories/notification_repository.dart';
 import 'shared/services/notification_service.dart';
 import 'shared/providers/notification_provider.dart';
+import 'provider/screens/auth/provider_login_screen.dart';
 
 import 'provider/repositories/provider_rfq_repository.dart';
 import 'provider/repositories/provider_project_repository.dart';
@@ -52,6 +54,16 @@ void main() async {
     navigatorKey: globalNavigatorKey,
   );
 
+  // Register global 401 expired-session redirect
+  ApiInterceptor.onSessionExpired = () {
+    final nav = globalNavigatorKey.currentState;
+    if (nav == null) return;
+    nav.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const ProviderLoginScreen()),
+      (route) => false,
+    );
+  };
+
   runApp(
     EasyLocalization(
       supportedLocales: AppLanguages.supportedLocales,
@@ -84,20 +96,20 @@ void main() async {
             create: (_) => ProviderDemoRepository(),
           ),
         ],
-        child: const FixoraProviderApp(),
+        child: const MasonBeesProviderApp(),
       ),
     ),
   );
 }
 
-class FixoraProviderApp extends StatelessWidget {
-  const FixoraProviderApp({super.key});
+class MasonBeesProviderApp extends StatelessWidget {
+  const MasonBeesProviderApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: globalNavigatorKey,
-      title: 'Fixora Provider',
+      title: 'MasonBees Provider',
       debugShowCheckedModeBanner: false,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,

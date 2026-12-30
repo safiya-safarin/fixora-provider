@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fixora_provider/provider/models/provider_project_model.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_project_details_screen.dart';
+import 'package:fixora_provider/provider/screens/projects/provider_rams_approval_screen.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_start_job_screen.dart';
-import 'package:fixora_provider/provider/screens/projects/provider_work_checklist_screen.dart';
 import 'package:fixora_provider/provider/repositories/provider_project_repository.dart';
 
 class MockDetailsProjectRepository implements IProviderProjectRepository {
@@ -77,7 +77,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Project Details'), findsOneWidget);
+    expect(find.text('Project Overview'), findsOneWidget);
     expect(find.byKey(const Key('provider_detail_project_title')), findsOneWidget);
     expect(find.text('Office HVAC Maintenance'), findsOneWidget);
     expect(find.byKey(const Key('provider_detail_client_name')), findsOneWidget);
@@ -85,34 +85,11 @@ void main() {
     expect(find.byKey(const Key('provider_detail_site_location')), findsOneWidget);
     expect(find.text('123 Baker Street, London'), findsOneWidget);
     expect(find.byKey(const Key('provider_detail_agreed_value')), findsOneWidget);
-    expect(find.text('\$1,250.00'), findsOneWidget);
+    expect(find.text('\$1250.00'), findsOneWidget);
     expect(find.text('Quarterly comprehensive inspection and maintenance of rooftop chillers.'), findsOneWidget);
   });
 
-  testWidgets('Tapping View Work Checklist navigates to ProviderWorkChecklistScreen with project ID', (tester) async {
-    final repo = MockDetailsProjectRepository(testProject);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ProviderProjectDetailsScreen(
-          projectId: testProject.id,
-          repository: repo,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final checklistBtn = find.byKey(const Key('provider_detail_btn_checklist'));
-    expect(checklistBtn, findsOneWidget);
-    await tester.tap(checklistBtn);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ProviderWorkChecklistScreen), findsOneWidget);
-    expect(find.text('Work Checklist'), findsOneWidget);
-    expect(find.text('PRJ-DETAIL-001'), findsOneWidget);
-  });
-
-  testWidgets('Upcoming project allows Start Job and updates status', (tester) async {
+  testWidgets('Tapping Start Work navigates to ProviderRamsApprovalScreen and ProviderStartJobScreen', (tester) async {
     final repo = MockDetailsProjectRepository(testProject);
 
     await tester.pumpWidget(
@@ -128,6 +105,37 @@ void main() {
     final startBtn = find.byKey(const Key('provider_detail_btn_start_job'));
     expect(startBtn, findsOneWidget);
     await tester.tap(startBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProviderRamsApprovalScreen), findsOneWidget);
+  });
+
+  testWidgets('Upcoming project allows Start Job and updates status', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final repo = MockDetailsProjectRepository(testProject);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProviderProjectDetailsScreen(
+          projectId: testProject.id,
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final startBtn = find.byKey(const Key('provider_detail_btn_start_job'));
+    expect(startBtn, findsOneWidget);
+    await tester.tap(startBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProviderRamsApprovalScreen), findsOneWidget);
+    final ramsBtn = find.byKey(const Key('provider_rams_submit_button'));
+    await tester.ensureVisible(ramsBtn);
+    await tester.tap(ramsBtn);
     await tester.pumpAndSettle();
 
     expect(find.byType(ProviderStartJobScreen), findsOneWidget);

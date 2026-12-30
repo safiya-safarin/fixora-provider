@@ -1,6 +1,6 @@
 class AppStrings {
   // General Info
-  static const String appName = 'Fixora';
+  static const String appName = 'MasonBees';
 
   // Home Screen
   static const String currentLocation = 'Current Location';

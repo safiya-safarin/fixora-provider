@@ -58,9 +58,12 @@ class NotificationRepository {
     return response;
   }
 
+  Future<int?> getUnreadCount() => getDomesticUnreadCount();
+
   Future<int?> getDomesticUnreadCount() async {
     try {
-      final response = await _apiClient.get(ApiList.notificationsApi);
+      final response =
+          await _apiClient.get(ApiList.unreadNotificationsCountApi);
       if (response != null && response is Map<String, dynamic>) {
         if (response['count'] != null) {
           return (response['count'] as num).toInt();

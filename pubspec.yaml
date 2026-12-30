@@ -1,5 +1,5 @@
 name: fixora_provider
-description: "Fixora Provider mobile application"
+description: "MasonBees Provider mobile application"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -123,12 +123,13 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
+  remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
   min_sdk_android: 21
   web:
     generate: true
     image_path: "assets/icon/app_icon.png"
-    background_color: "#ffffff"
-    theme_color: "#0F766E"
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/icon/app_icon.png"
+    background_color: "#F8FDF7"
+    theme_color: "#015C4D"
+  adaptive_icon_background: "#F8FDF7"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"

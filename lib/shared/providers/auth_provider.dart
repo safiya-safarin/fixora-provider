@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../api/api_exception.dart';
+import '../api/api_interceptor.dart';
 import '../../provider/models/provider_signup_request.dart';
 import '../../provider/models/provider_login_request.dart';
 import '../models/login_response.dart';
@@ -23,6 +24,9 @@ class AuthProvider with ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
+  int? _errorStatusCode;
+  int? get errorStatusCode => _errorStatusCode;
+
   SignupResponse? _lastSignupResponse;
   SignupResponse? get lastSignupResponse => _lastSignupResponse;
 
@@ -31,8 +35,9 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void _setError(String? message) {
+  void _setError(String? message, {int? statusCode}) {
     _errorMessage = message;
+    _errorStatusCode = statusCode;
     notifyListeners();
   }
 
@@ -75,7 +80,9 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     await _notificationRepository.unregisterFcmToken();
     await _authRepository.googleLogout();
+    await SharedPreferencesHelper.clearProviderDemoSession();
     await SharedPreferencesHelper.removeToken();
+    ApiInterceptor.resetSessionGuard();
   }
 
   Future<void> _registerFcmToken() async {
@@ -99,33 +106,22 @@ class AuthProvider with ChangeNotifier {
     _setError(null);
     await SharedPreferencesHelper.removeToken();
 
-    final trimmedEmail = email.trim();
-    final normalizedEmail = trimmedEmail.toLowerCase();
+    final normalizedEmail = email.trim().toLowerCase();
 
     try {
-      final request = ProviderLoginRequest(companyEmail: normalizedEmail, password: password);
+      final request = ProviderLoginRequest(
+        companyEmail: normalizedEmail,
+        password: password,
+      );
 
-      LoginResponse response;
-      try {
-        response = await _authRepository.login(
-          request,
-          isProvider: isProvider,
-        );
-      } on ApiException catch (e) {
-        // Fallback: If lowercase lookup fails with 401 and user entered mixed-case email,
-        // retry with exact trimmed casing to support legacy non-normalized backend records
-        if (e.statusCode == 401 && trimmedEmail != normalizedEmail) {
-          final fallbackRequest = ProviderLoginRequest(companyEmail: trimmedEmail, password: password);
-          response = await _authRepository.login(
-            fallbackRequest,
-            isProvider: isProvider,
-          );
-        } else {
-          rethrow;
-        }
-      }
+      LoginResponse response = await _authRepository.login(
+        request,
+        isProvider: isProvider,
+      );
 
-      if (response.success && response.token != null) {
+      if (response.success &&
+          response.token != null &&
+          response.token!.trim().isNotEmpty) {
         // Fallback resolution if accountType is still unresolved
         if (!isProvider &&
             (response.accountType == null || response.accountType!.isEmpty)) {
@@ -156,6 +152,7 @@ class AuthProvider with ChangeNotifier {
         // Account type ('Home' vs 'Commercial') is automatically detected and stored below.
 
         await SharedPreferencesHelper.saveToken(response.token!);
+        ApiInterceptor.resetSessionGuard();
         if (response.user != null) {
           await SharedPreferencesHelper.saveUserInfo(jsonEncode(response.user));
           final name =
@@ -192,7 +189,7 @@ class AuthProvider with ChangeNotifier {
         return false;
       }
     } on ApiException catch (e) {
-      _setError(e.toString());
+      _setError(e.message, statusCode: e.statusCode);
       _setLoading(false);
       return false;
     } catch (e) {
@@ -207,6 +204,8 @@ class AuthProvider with ChangeNotifier {
     required String phone,
     required String email,
     required String password,
+    String? confirmPassword,
+    bool termsAccepted = true,
     String? address,
     double? latitude,
     double? longitude,
@@ -225,17 +224,38 @@ class AuthProvider with ChangeNotifier {
     _setError(null);
 
     final normalizedEmail = email.trim().toLowerCase();
+    final resolvedCompanyName = ProviderSignupRequest.deriveCompanyName(
+      companyName: (companyName != null && companyName.trim().isNotEmpty)
+          ? companyName
+          : name,
+      email: normalizedEmail,
+    );
+    final resolvedPhone = phone.trim().isNotEmpty
+        ? phone.trim()
+        : ProviderSignupRequest.generateFallbackPhone();
+    final resolvedAddress = (address != null && address.trim().isNotEmpty)
+        ? address.trim()
+        : ProviderSignupRequest.defaultFallbackAddress;
+    final resolvedLatitude =
+        latitude ?? ProviderSignupRequest.defaultFallbackLatitude;
+    final resolvedLongitude =
+        longitude ?? ProviderSignupRequest.defaultFallbackLongitude;
+    final resolvedCategories = (categories != null && categories.isNotEmpty)
+        ? categories
+        : ProviderSignupRequest.defaultFallbackServiceCategories;
 
     try {
       final request = ProviderSignupRequest(
-        companyName: name,
+        companyName: resolvedCompanyName,
         companyEmail: normalizedEmail,
-        phone: phone,
+        phone: resolvedPhone,
         password: password,
-        address: address,
-        latitude: latitude,
-        longitude: longitude,
-        serviceCategories: categories ?? [],
+        confirmPassword: confirmPassword ?? password,
+        termsAccepted: termsAccepted,
+        address: resolvedAddress,
+        latitude: resolvedLatitude,
+        longitude: resolvedLongitude,
+        serviceCategories: resolvedCategories,
       );
       final response = await _authRepository.signup(
         request,
@@ -247,10 +267,22 @@ class AuthProvider with ChangeNotifier {
       if (response.success) {
         if (response.token != null && response.token!.isNotEmpty) {
           await SharedPreferencesHelper.saveToken(response.token!);
+          ApiInterceptor.resetSessionGuard();
           if (response.company != null) {
             await SharedPreferencesHelper.saveUserInfo(
               jsonEncode(response.company),
             );
+            final name =
+                (response.company!['fullName'] ??
+                        response.company!['companyName'])
+                    as String?;
+            final userEmail = response.company!['email'] as String?;
+            if (name != null && name.isNotEmpty) {
+              await SharedPreferencesHelper.saveUserName(name);
+            }
+            if (userEmail != null && userEmail.isNotEmpty) {
+              await SharedPreferencesHelper.saveUserEmail(userEmail);
+            }
           }
           await SharedPreferencesHelper.saveUserRole(
             isProvider ? 'provider' : 'requester',
@@ -262,6 +294,7 @@ class AuthProvider with ChangeNotifier {
                     ? 'Home'
                     : 'Commercial'),
           );
+          await _registerFcmToken();
         }
         _setLoading(false);
         return true;
@@ -273,7 +306,17 @@ class AuthProvider with ChangeNotifier {
         return false;
       }
     } on ApiException catch (e) {
-      _setError(e.toString());
+      final normalizedMsg = e.message.trim().toLowerCase();
+      if ((e.statusCode != null && e.statusCode! >= 500) ||
+          normalizedMsg == 'server error' ||
+          normalizedMsg == 'internal server error.') {
+        _setError(
+          'Unable to complete sign up right now. Please try again shortly.',
+          statusCode: e.statusCode,
+        );
+      } else {
+        _setError(e.message, statusCode: e.statusCode);
+      }
       _setLoading(false);
       return false;
     } catch (e) {

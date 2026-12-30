@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 
+import '../../../shared/providers/auth_provider.dart';
 import '../../../shared/utils/responsive_helper.dart';
 import '../../../shared/utils/shared_preferences_helper.dart';
 import '../home/provider_home_screen.dart';
@@ -31,19 +33,28 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
   String? _emailError;
   String? _passwordError;
   String? _termsError;
+  String? _authError;
 
   @override
   void initState() {
     super.initState();
     _emailController = TextEditingController(text: widget.initialEmail ?? '');
     _emailController.addListener(() {
-      if (_emailError != null && _emailController.text.trim().isNotEmpty) {
-        setState(() => _emailError = null);
+      if ((_emailError != null || _authError != null) &&
+          _emailController.text.trim().isNotEmpty) {
+        setState(() {
+          _emailError = null;
+          _authError = null;
+        });
       }
     });
     _passwordController.addListener(() {
-      if (_passwordError != null && _passwordController.text.trim().isNotEmpty) {
-        setState(() => _passwordError = null);
+      if ((_passwordError != null || _authError != null) &&
+          _passwordController.text.trim().isNotEmpty) {
+        setState(() {
+          _passwordError = null;
+          _authError = null;
+        });
       }
     });
   }
@@ -57,7 +68,7 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
 
   bool _validateForm() {
     final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
+    final password = _passwordController.text;
 
     String? emailErr;
     String? passwordErr;
@@ -106,23 +117,61 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
     if (_isLoading) return;
     if (!_validateForm()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _authError = null;
+    });
 
     final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+    final authProvider = context.read<AuthProvider>();
 
-    // Establish temporary local demo Provider mode without calling backend APIs or creating fake access tokens
-    await SharedPreferencesHelper.saveProviderDemoSession(
-      email: email.isNotEmpty ? email : 'facility@services.com',
-      companyName: 'Facility Services',
-    );
+    bool success = false;
+    String? storedToken;
+    try {
+      success = await authProvider.login(
+        email,
+        password,
+        isProvider: true,
+      );
+      storedToken = await SharedPreferencesHelper.getToken();
+    } catch (_) {
+      success = false;
+    }
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
 
-    // Navigate directly to ProviderHomeScreen and clear navigation stack so Back does not return to Login
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const ProviderHomeScreen()),
-      (route) => false,
+    if (success && storedToken != null && storedToken.isNotEmpty) {
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const ProviderHomeScreen()),
+        (route) => false,
+      );
+      return;
+    }
+
+    final errorMessage = (authProvider.errorMessage != null &&
+            authProvider.errorMessage!.trim().isNotEmpty)
+        ? authProvider.errorMessage!.trim()
+        : 'Login failed. Please check your credentials and try again.';
+
+    setState(() {
+      _isLoading = false;
+      _authError = errorMessage;
+    });
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          errorMessage,
+          style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+        ),
+        backgroundColor: const Color(0xFFE11D48),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
     );
   }
 
@@ -145,7 +194,7 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFAF6F0),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -213,11 +262,11 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
                     color: const Color(0xFF94A3B8),
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
 
                 // Main Form Card
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
@@ -540,7 +589,31 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
+                if (_authError != null) ...[
+                  Container(
+                    key: const Key('provider_login_auth_error'),
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: Text(
+                      _authError!,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: const Color(0xFFB91C1C),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
 
                 // Primary Log in Pill Button
                 SizedBox(
@@ -554,9 +627,9 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      shadowColor: const Color(0xFF0F766E).withValues(alpha: 0.3),
+                      shadowColor: const Color(0xFF0F766E).withValues(alpha: 0.35),
                     ),
                     child: _isLoading
                         ? const SizedBox(
@@ -583,6 +656,10 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
                 GestureDetector(
                   key: const Key('provider_goto_signup_button'),
                   onTap: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    if (_authError != null) {
+                      setState(() => _authError = null);
+                    }
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => const ProviderSignupScreen(),
@@ -600,7 +677,7 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
                         children: const [
                           TextSpan(text: "Don't have an account? "),
                           TextSpan(
-                            text: 'Sign up',
+                            text: 'Sign in',
                             style: TextStyle(
                               color: Color(0xFF0F766E),
                               fontWeight: FontWeight.w700,
@@ -653,7 +730,7 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'fixora',
+          'masonbees',
           style: GoogleFonts.poppins(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -682,20 +759,28 @@ class _ProviderLoginScreenState extends State<ProviderLoginScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            icon,
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF0F172A),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0F172A),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -408,7 +408,7 @@ void main() {
 
       final nav = tester.widget<ProviderBottomNavWidget>(
           find.byType(ProviderBottomNavWidget));
-      expect(nav.currentIndex, equals(1));
+      expect(nav.currentIndex, equals(3));
     });
 
     testWidgets('9. Non-Provider account type shows unauthorized warning',

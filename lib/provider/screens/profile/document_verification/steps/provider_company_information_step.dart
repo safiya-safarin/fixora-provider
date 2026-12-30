@@ -420,7 +420,7 @@ class _ProviderCompanyInformationStepState
             key: const Key('provider_input_company_name'),
             controller: _companyNameController,
             style: GoogleFonts.poppins(fontSize: 14, color: const Color(0xFF0F172A)),
-            decoration: _inputDecoration(hintText: 'e.g. Fixora Solutions Ltd'),
+            decoration: _inputDecoration(hintText: 'e.g. MasonBees Solutions Ltd'),
             onChanged: (_) => _triggerAutoSave(),
             validator: (val) {
               if (val == null || val.trim().isEmpty) {

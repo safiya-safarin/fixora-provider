@@ -91,6 +91,7 @@ class SharedPreferencesHelper {
   // Save Token
   static Future<bool> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_isProviderDemoSessionKey);
     return await prefs.setString(_tokenKey, token);
   }
 

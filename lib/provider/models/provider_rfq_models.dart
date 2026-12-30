@@ -133,7 +133,7 @@ class ProviderRfqModel {
     required this.title,
     this.service = 'General',
     this.location = 'London, UK',
-    this.clientCompany = 'Fixora Client',
+    this.clientCompany = 'MasonBees Client',
     this.estimatedValue = 0.0,
     this.currency = 'GBP',
     this.duration = '1 Day',

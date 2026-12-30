@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../shared/api/api_exception.dart';
+import '../../../shared/api/api_interceptor.dart';
 import '../../../shared/constants/support_config.dart';
 import '../../../shared/utils/shared_preferences_helper.dart';
+import '../../api/provider_api_service.dart';
 import '../auth/provider_login_screen.dart';
 import '../../widgets/provider_bottom_nav_widget.dart';
 import 'provider_company_information_screen.dart';
@@ -13,7 +16,9 @@ import 'provider_services_coverage_screen.dart';
 /// Features Pale green background, Account, Notifications, App Preferences,
 /// Company Preferences, Legal & Information, Contact Support, and Logout actions.
 class ProviderGeneralSettingsScreen extends StatefulWidget {
-  const ProviderGeneralSettingsScreen({super.key});
+  final ProviderApiService? apiService;
+
+  const ProviderGeneralSettingsScreen({super.key, this.apiService});
 
   @override
   State<ProviderGeneralSettingsScreen> createState() =>
@@ -42,10 +47,12 @@ class _ProviderGeneralSettingsScreenState
 
   // ── APP VERSION ──
   String _appVersion = '1.0.0';
+  late final ProviderApiService _apiService;
 
   @override
   void initState() {
     super.initState();
+    _apiService = widget.apiService ?? ProviderApiService();
     _loadPreferences();
     _loadAppVersion();
     _searchController.addListener(() {
@@ -106,7 +113,73 @@ class _ProviderGeneralSettingsScreenState
           _selectedDateFormat = df;
         });
       }
+
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) || widget.apiService != null) {
+        final raw = await _apiService.getSettings();
+        final data = (raw is Map<String, dynamic> &&
+                raw['data'] is Map<String, dynamic>)
+            ? raw['data'] as Map<String, dynamic>
+            : (raw is Map<String, dynamic> ? raw : <String, dynamic>{});
+        if (data.isNotEmpty && mounted) {
+          setState(() {
+            if (data['jobRequestNotifs'] is bool) {
+              _jobRequestNotifs = data['jobRequestNotifs'] as bool;
+            }
+            if (data['jobUpdatesNotifs'] is bool) {
+              _jobUpdatesNotifs = data['jobUpdatesNotifs'] as bool;
+            }
+            if (data['paymentNotifs'] is bool) {
+              _paymentNotifs = data['paymentNotifs'] as bool;
+            }
+            if (data['emailNotifs'] is bool) {
+              _emailNotifs = data['emailNotifs'] as bool;
+            }
+            if (data['pushNotifs'] is bool) {
+              _pushNotifs = data['pushNotifs'] as bool;
+            }
+            if (data['language'] is String &&
+                (data['language'] as String).isNotEmpty) {
+              _selectedLanguage = data['language'] as String;
+            }
+            if (data['currency'] is String &&
+                (data['currency'] as String).isNotEmpty) {
+              _selectedCurrency = data['currency'] as String;
+            }
+            if (data['timezone'] is String &&
+                (data['timezone'] as String).isNotEmpty) {
+              _selectedTimezone = data['timezone'] as String;
+            }
+            if (data['dateFormat'] is String &&
+                (data['dateFormat'] as String).isNotEmpty) {
+              _selectedDateFormat = data['dateFormat'] as String;
+            }
+          });
+        }
+      }
     } catch (_) {}
+  }
+
+  Future<void> _syncRemoteSettings() async {
+    try {
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token == null || token.isEmpty) && widget.apiService == null) {
+        return;
+      }
+      await _apiService.updateSettings({
+        'jobRequestNotifs': _jobRequestNotifs,
+        'jobUpdatesNotifs': _jobUpdatesNotifs,
+        'paymentNotifs': _paymentNotifs,
+        'emailNotifs': _emailNotifs,
+        'pushNotifs': _pushNotifs,
+        'language': _selectedLanguage,
+        'currency': _selectedCurrency,
+        'timezone': _selectedTimezone,
+        'dateFormat': _selectedDateFormat,
+      });
+    } catch (_) {
+      // Keep local preference saved even if offline
+    }
   }
 
   Future<void> _loadAppVersion() async {
@@ -124,6 +197,7 @@ class _ProviderGeneralSettingsScreenState
   Future<void> _setNotification(String key, bool value, Function(bool) update) async {
     setState(() => update(value));
     await SharedPreferencesHelper.saveProviderNotificationSetting(key, value);
+    await _syncRemoteSettings();
   }
 
   // ── SELECTION DIALOG HELPER ──
@@ -171,7 +245,163 @@ class _ProviderGeneralSettingsScreenState
     if (chosen != null && mounted) {
       setState(() => onSelected(chosen));
       await SharedPreferencesHelper.saveProviderAppPreference(prefKey, chosen);
+      await _syncRemoteSettings();
     }
+  }
+
+  Future<void> _showChangePasswordDialog() async {
+    final formKey = GlobalKey<FormState>();
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    bool isSaving = false;
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(
+            'Change Password',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    key: const Key('provider_current_password_field'),
+                    controller: currentCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Current Password',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('provider_new_password_field'),
+                    controller: newCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'New Password',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) => (v == null || v.length < 6)
+                        ? 'Minimum 6 characters'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    key: const Key('provider_confirm_password_field'),
+                    controller: confirmCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm Password',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) =>
+                        v != newCtrl.text ? 'Passwords do not match' : null,
+                  ),
+                  if (errorMsg != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errorMsg!,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: const Color(0xFFE11D48),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSaving ? null : () => Navigator.of(ctx).pop(),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.poppins(color: const Color(0xFF64748B)),
+              ),
+            ),
+            ElevatedButton(
+              key: const Key('provider_submit_password_button'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0F766E),
+              ),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDialogState(() {
+                        isSaving = true;
+                        errorMsg = null;
+                      });
+                      try {
+                        await _apiService.updatePassword({
+                          'currentPassword': currentCtrl.text,
+                          'newPassword': newCtrl.text,
+                          'confirmPassword': confirmCtrl.text,
+                        });
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Password updated successfully.',
+                                style: GoogleFonts.poppins(color: Colors.white),
+                              ),
+                              backgroundColor: const Color(0xFF0F766E),
+                            ),
+                          );
+                        }
+                      } on ApiException catch (e) {
+                        setDialogState(() {
+                          isSaving = false;
+                          errorMsg = e.message;
+                        });
+                      } catch (_) {
+                        setDialogState(() {
+                          isSaving = false;
+                          errorMsg =
+                              'Unable to update password. Please try again.';
+                        });
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(
+                      'Update',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
   }
 
   // ── LOGOUT FLOW ──
@@ -230,8 +460,10 @@ class _ProviderGeneralSettingsScreenState
     );
 
     if (confirmed == true && mounted) {
-      // Clear ONLY Provider session data
+      // Clear Provider session data and stored JWT token
       await SharedPreferencesHelper.clearProviderDemoSession();
+      await SharedPreferencesHelper.removeToken();
+      ApiInterceptor.resetSessionGuard();
 
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
@@ -353,7 +585,7 @@ class _ProviderGeneralSettingsScreenState
         ),
       ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 3, // Profile tab is active
+        currentIndex: 4, // Profile tab is active
       ),
     );
   }
@@ -501,10 +733,7 @@ class _ProviderGeneralSettingsScreenState
           key: const Key('provider_item_change_password'),
           icon: Icons.vpn_key_outlined,
           title: 'Change Password',
-          onTap: () {
-            _showInfoDialog('Change Password',
-                'Provider credentials can be managed securely. Backend password update API is pending.');
-          },
+          onTap: _showChangePasswordDialog,
         ),
       );
     }
@@ -839,7 +1068,7 @@ class _ProviderGeneralSettingsScreenState
           onTap: () {
             _showInfoDialog(
               'Terms & Conditions',
-              'By providing services on Fixora, providers agree to uphold verified quality standards, adhere to commercial terms, and respect user privacy.\n\nFull legal document available at: ${SupportConfig.termsConditionsUrl}',
+              'By providing services on MasonBees, providers agree to uphold verified quality standards, adhere to commercial terms, and respect user privacy.\n\nFull legal document available at: ${SupportConfig.termsConditionsUrl}',
             );
           },
         ),
@@ -855,7 +1084,7 @@ class _ProviderGeneralSettingsScreenState
           onTap: () {
             _showInfoDialog(
               'Privacy Policy',
-              'Fixora protects all company and individual data with 256-bit encryption. We never sell your business or customer records.\n\nFull policy available at: ${SupportConfig.privacyPolicyUrl}',
+              'MasonBees protects all company and individual data with 256-bit encryption. We never sell your business or customer records.\n\nFull policy available at: ${SupportConfig.privacyPolicyUrl}',
             );
           },
         ),
@@ -911,7 +1140,7 @@ class _ProviderGeneralSettingsScreenState
   Widget _buildBottomButtons() {
     return Column(
       children: [
-        // Contact Fixora Support Button
+        // Contact MasonBees Support Button
         SizedBox(
           width: double.infinity,
           height: 52,
@@ -919,8 +1148,8 @@ class _ProviderGeneralSettingsScreenState
             key: const Key('provider_btn_contact_support'),
             onPressed: () {
               _showInfoDialog(
-                'Contact Fixora Support',
-                'Fixora Provider Support is available Monday - Friday, 9am - 6pm.\n\nEmail: ${SupportConfig.supportEmail}\nPhone: ${SupportConfig.supportPhone}',
+                'Contact MasonBees Support',
+                'MasonBees Provider Support is available Monday - Friday, 9am - 6pm.\n\nEmail: ${SupportConfig.supportEmail}\nPhone: ${SupportConfig.supportPhone}',
               );
             },
             style: ElevatedButton.styleFrom(
@@ -941,7 +1170,7 @@ class _ProviderGeneralSettingsScreenState
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Contact Fixora Support',
+                  'Contact MasonBees Support',
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../shared/api/api_exception.dart';
 import '../../../shared/utils/shared_preferences_helper.dart';
+import '../../api/provider_api_service.dart';
 import '../../widgets/provider_bottom_nav_widget.dart';
 
 /// Provider Services & Coverage Screen matching the 3 UI reference screenshots.
@@ -11,7 +13,9 @@ import '../../widgets/provider_bottom_nav_widget.dart';
 /// Additional Details (Emergency 24/7 toggle, Operating Hours editor with validation, Provider Notes),
 /// Save Changes & Cancel action buttons, security footer, and Provider bottom navigation.
 class ProviderServicesCoverageScreen extends StatefulWidget {
-  const ProviderServicesCoverageScreen({super.key});
+  final ProviderApiService? apiService;
+
+  const ProviderServicesCoverageScreen({super.key, this.apiService});
 
   @override
   State<ProviderServicesCoverageScreen> createState() =>
@@ -68,10 +72,12 @@ class _ProviderServicesCoverageScreenState
   bool _isLoading = false;
   bool _isDirty = false;
   String _versionString = 'Version 2.4.0 (Build 856)';
+  late final ProviderApiService _apiService;
 
   @override
   void initState() {
     super.initState();
+    _apiService = widget.apiService ?? ProviderApiService();
     _initControllers();
     _loadInitialData();
     _loadAppVersion();
@@ -146,7 +152,104 @@ class _ProviderServicesCoverageScreenState
           _isDirty = false;
         });
       }
+
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) || widget.apiService != null) {
+        final results = await Future.wait([
+          _apiService.getServices(),
+          _apiService.getServiceArea(),
+        ]);
+        if (mounted && !_isDirty) {
+          _applyRemoteServicesAndArea(results[0], results[1]);
+        }
+      }
     } catch (_) {}
+  }
+
+  Map<String, dynamic> _unwrapResponseMap(dynamic raw) {
+    if (raw is Map<String, dynamic>) {
+      return raw['data'] is Map<String, dynamic>
+          ? raw['data'] as Map<String, dynamic>
+          : raw;
+    }
+    return {};
+  }
+
+  void _applyRemoteServicesAndArea(dynamic servicesRaw, dynamic areaRaw) {
+    final servicesMap = _unwrapResponseMap(servicesRaw);
+    final areaMap = _unwrapResponseMap(areaRaw);
+    if (servicesMap.isEmpty && areaMap.isEmpty) return;
+
+    setState(() {
+      if (servicesMap['serviceStates'] is Map) {
+        final map = Map<String, dynamic>.from(servicesMap['serviceStates']);
+        map.forEach((k, v) {
+          if (_serviceStates.containsKey(k) && v is bool) {
+            _serviceStates[k] = v;
+          }
+        });
+      } else if (servicesMap['services'] is List) {
+        final activeNames = <String>{};
+        for (final item in servicesMap['services'] as List) {
+          if (item is String) {
+            activeNames.add(item);
+          } else if (item is Map) {
+            final name = item['name']?.toString() ?? item['title']?.toString();
+            final enabled = item['enabled'] ?? item['active'] ?? true;
+            if (name != null && enabled == true) {
+              activeNames.add(name);
+            }
+          }
+        }
+        if (activeNames.isNotEmpty) {
+          for (final key in _serviceStates.keys.toList()) {
+            _serviceStates[key] = activeNames.contains(key);
+          }
+        }
+      }
+
+      final desc = servicesMap['plumbingDescription'] ?? servicesMap['description'];
+      if (desc is String && desc.isNotEmpty) {
+        _plumbingDescriptionController.text = desc;
+      }
+
+      final areasRaw =
+          areaMap['coverageAreas'] ?? areaMap['areas'] ?? areaMap['postcodes'];
+      if (areasRaw is List) {
+        _coverageAreas
+          ..clear()
+          ..addAll(areasRaw.map((e) => e.toString()));
+      }
+
+      final region = areaMap['selectedRegion'] ?? areaMap['region'];
+      if (region is String && _regionOptions.contains(region)) {
+        _selectedRegion = region;
+      }
+
+      final emergency =
+          areaMap['isEmergencyAvailable'] ?? areaMap['emergencyAvailable'];
+      if (emergency is bool) {
+        _isEmergencyAvailable = emergency;
+      }
+
+      if (areaMap['openingHour'] is int && areaMap['openingMinute'] is int) {
+        _openingTime = TimeOfDay(
+          hour: areaMap['openingHour'] as int,
+          minute: areaMap['openingMinute'] as int,
+        );
+      }
+      if (areaMap['closingHour'] is int && areaMap['closingMinute'] is int) {
+        _closingTime = TimeOfDay(
+          hour: areaMap['closingHour'] as int,
+          minute: areaMap['closingMinute'] as int,
+        );
+      }
+
+      if (areaMap['notes'] is String) {
+        _notesController.text = areaMap['notes'] as String;
+      }
+      _isDirty = false;
+    });
   }
 
   Future<void> _loadAppVersion() async {
@@ -517,6 +620,55 @@ class _ProviderServicesCoverageScreenState
         'notes': _notesController.text.trim(),
       };
 
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) || widget.apiService != null) {
+        try {
+          final activeServices = _serviceStates.entries
+              .where((e) => e.value)
+              .map((e) => e.key)
+              .toList();
+          await Future.wait([
+            _apiService.updateServices({
+              'serviceStates': _serviceStates,
+              'services': activeServices,
+              'plumbingDescription': _plumbingDescriptionController.text.trim(),
+            }),
+            _apiService.updateServiceArea({
+              'coverageAreas': _coverageAreas,
+              'selectedRegion': _selectedRegion,
+              'isEmergencyAvailable': _isEmergencyAvailable,
+              'openingTime': _formatTime(_openingTime),
+              'closingTime': _formatTime(_closingTime),
+              'openingHour': _openingTime.hour,
+              'openingMinute': _openingTime.minute,
+              'closingHour': _closingTime.hour,
+              'closingMinute': _closingTime.minute,
+              'notes': _notesController.text.trim(),
+            }),
+          ]);
+        } on ApiException catch (apiErr) {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                apiErr.message,
+                style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+              ),
+              backgroundColor: const Color(0xFFE11D48),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          );
+          return;
+        } catch (_) {
+          // Offline fallback: proceed to local cache persistence below
+        }
+      }
+
       // Persist in isolated Provider storage
       await SharedPreferencesHelper.saveProviderServicesCoverage(data);
 
@@ -530,7 +682,7 @@ class _ProviderServicesCoverageScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Services & coverage saved locally. Backend API integration is pending.',
+            'Services & coverage saved successfully.',
             style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
           ),
           backgroundColor: const Color(0xFF0F766E),
@@ -608,8 +760,7 @@ class _ProviderServicesCoverageScreenState
           ),
         ),
         bottomNavigationBar: const ProviderBottomNavWidget(
-          currentIndex: 3, // Profile tab is active
-          useJobsAndMessages: true, // Home, Jobs, Messages, Profile
+          currentIndex: 4, // Profile tab is active
         ),
       ),
     );

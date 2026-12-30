@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:easy_localization/src/localization.dart';
 import 'package:easy_localization/src/translations.dart';
 
+import 'package:fixora_provider/shared/api/api_exception.dart';
 import 'package:fixora_provider/shared/models/login_response.dart';
 import 'package:fixora_provider/shared/models/signup_response.dart';
 import 'package:fixora_provider/shared/providers/auth_provider.dart';
@@ -160,7 +161,7 @@ void main() {
       expect(find.byKey(const Key('provider_login_back_button')), findsOneWidget);
 
       // Brand text
-      expect(find.text('fixora'), findsOneWidget);
+      expect(find.text('masonbees'), findsOneWidget);
 
       // Heading & Subtitle
       expect(find.text('Welcome back'), findsOneWidget);
@@ -283,7 +284,7 @@ void main() {
       expect(editableText.obscureText, isFalse);
     });
 
-    testWidgets('4. ProviderLoginScreen continue navigation navigates directly to ProviderHomeScreen without calling login API', (tester) async {
+    testWidgets('4. ProviderLoginScreen submits to AuthProvider login API, saves token, and navigates to ProviderHomeScreen', (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -317,21 +318,119 @@ void main() {
       await tester.tap(find.byKey(const Key('provider_login_submit_button')));
       await tester.pumpAndSettle();
 
-      // Verify Provider login API was NOT called
-      expect(mockRepo.loginCallCount, 0);
+      // Verify Provider login API WAS called with isProvider: true
+      expect(mockRepo.loginCallCount, 1);
+      expect(mockRepo.lastIsProviderLogin, isTrue);
 
-      // Verify navigation landed on ProviderHomeScreen (NEVER Requester or LoginSuccess)
+      // Verify navigation landed on ProviderHomeScreen
       expect(find.byType(ProviderHomeScreen), findsOneWidget);
-            
-      // Verify temporary local demo Provider mode and no fake access token created
+
+      // Verify real JWT token and role/accountType saved (not demo mode)
       final savedRole = await SharedPreferencesHelper.getUserRole();
       final savedType = await SharedPreferencesHelper.getAccountType();
       final isDemo = await SharedPreferencesHelper.isProviderDemoSession();
       final token = await SharedPreferencesHelper.getToken();
       expect(savedRole, 'provider');
       expect(savedType, 'Provider');
-      expect(isDemo, isTrue);
-      expect(token, isNull);
+      expect(isDemo, isFalse);
+      expect(token, 'mock-provider-jwt-token');
+    });
+
+    testWidgets('4b. Failed login or missing token shows error and stays on ProviderLoginScreen', (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockRepo = MockAuthRepository()
+        ..loginResponseToReturn = LoginResponse(
+          success: false,
+          message: 'Invalid email or password',
+        );
+      final authProvider = AuthProvider(mockRepo, MockNotificationRepository());
+
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const ProviderLoginScreen(),
+          authProvider: authProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('provider_login_email_input')),
+        'plumber@fixora.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_login_password_input')),
+        'WrongPass!',
+      );
+      await tester.tap(find.byKey(const Key('provider_login_terms_checkbox')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('provider_login_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(mockRepo.loginCallCount, 1);
+      expect(find.byType(ProviderLoginScreen), findsOneWidget);
+      expect(find.byType(ProviderHomeScreen), findsNothing);
+      expect(find.byKey(const Key('provider_login_auth_error')), findsOneWidget);
+      expect(find.text('Invalid email or password'), findsNWidgets(2));
+      expect(await SharedPreferencesHelper.getToken(), isNull);
+    });
+
+    testWidgets('4c. Login 401 preserves exact password, displays Invalid Email or Password, and allows retry', (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockRepo = MockAuthRepository()
+        ..loginErrorToThrow = ApiException('Invalid Email or Password', 401);
+      final authProvider = AuthProvider(mockRepo, MockNotificationRepository());
+
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const ProviderLoginScreen(),
+          authProvider: authProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const exactPassword = 'Exact\$Pass_2026!';
+      await tester.enterText(
+        find.byKey(const Key('provider_login_email_input')),
+        '  Plumber.User@Fixora.COM  ',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_login_password_input')),
+        exactPassword,
+      );
+      await tester.tap(find.byKey(const Key('provider_login_terms_checkbox')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('provider_login_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(mockRepo.loginCallCount, 1);
+      final sentJson = mockRepo.lastLoginRequest.toJson() as Map<String, dynamic>;
+      expect(sentJson, equals({'email': 'plumber.user@fixora.com', 'password': exactPassword}));
+      expect(find.byKey(const Key('provider_login_auth_error')), findsOneWidget);
+      expect(find.text('Invalid Email or Password'), findsNWidgets(2));
+      expect(authProvider.isLoading, isFalse);
+
+      final submitButton = tester.widget<ElevatedButton>(
+        find.byKey(const Key('provider_login_submit_button')),
+      );
+      expect(submitButton.onPressed, isNotNull);
+
+      // Switching to Sign Up and popping back clears stale error banner & SnackBar
+      await tester.tap(find.byKey(const Key('provider_goto_signup_button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderSignupScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('provider_signup_back_button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderLoginScreen), findsOneWidget);
+      expect(find.byKey(const Key('provider_login_auth_error')), findsNothing);
     });
 
     testWidgets('5. ProviderLoginScreen navigates to ProviderSignupScreen via bottom link', (tester) async {
@@ -380,7 +479,7 @@ void main() {
       expect(find.byKey(const Key('provider_signup_back_button')), findsOneWidget);
 
       // Brand logo & title
-      expect(find.text('fixora'), findsOneWidget);
+      expect(find.text('masonbees'), findsOneWidget);
       expect(find.text('Start Your Journey'), findsOneWidget);
       expect(find.text('Join us for match your unique style'), findsOneWidget);
 
@@ -433,23 +532,57 @@ void main() {
       expect(find.text('Please confirm your password'), findsOneWidget);
       expect(mockRepo.signupCallCount, 0);
 
-      // Submit with short password (<6 chars)
+      // Submit with short password (<8 chars)
       await tester.enterText(
         find.byKey(const Key('provider_signup_email_input')),
         'provider@fixora.com',
       );
       await tester.enterText(
         find.byKey(const Key('provider_signup_password_input')),
-        '12345',
+        '1234567',
       );
       await tester.enterText(
         find.byKey(const Key('provider_signup_confirm_password_input')),
-        '12345',
+        '1234567',
       );
       await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+      expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+      expect(mockRepo.signupCallCount, 0);
+
+      // Submit with letters-only password (no number)
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_password_input')),
+        'PasswordOnly',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_confirm_password_input')),
+        'PasswordOnly',
+      );
+      await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Password must contain at least one letter and one number'),
+        findsOneWidget,
+      );
+      expect(mockRepo.signupCallCount, 0);
+
+      // Submit with >128 chars password
+      final longPassword = 'A1${'b' * 127}';
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_password_input')),
+        longPassword,
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_confirm_password_input')),
+        longPassword,
+      );
+      await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Password must be at most 128 characters'), findsOneWidget);
       expect(mockRepo.signupCallCount, 0);
 
       // Submit with password mismatch
@@ -468,7 +601,7 @@ void main() {
       expect(mockRepo.signupCallCount, 0);
     });
 
-    testWidgets('8. ProviderSignupScreen submit returns to ProviderLoginScreen with email without calling signup API', (tester) async {
+    testWidgets('8. ProviderSignupScreen submits to AuthProvider signup API and returns to ProviderLoginScreen with email', (tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -506,13 +639,171 @@ void main() {
       await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
       await tester.pumpAndSettle();
 
-      // Verify Provider signup API was NOT called
-      expect(mockRepo.signupCallCount, 0);
+      // Verify Provider signup API WAS called with isProvider: true and serialized companyName
+      expect(mockRepo.signupCallCount, 1);
+      expect(mockRepo.lastIsProviderSignup, isTrue);
+      final signupJson = mockRepo.lastSignupRequest.toJson() as Map<String, dynamic>;
+      expect(signupJson['companyName'], 'handyman');
+      expect(signupJson['phone'], matches(RegExp(r'^\+447\d{9}$')));
+      expect(signupJson['email'], 'handyman@fixora.com');
+      expect(signupJson['confirmPassword'], 'SecurePass123!');
+      expect(signupJson['termsAccepted'], isTrue);
+      expect(signupJson['address'], 'Address pending update');
+      expect(signupJson['latitude'], isA<double>());
+      expect(signupJson['longitude'], isA<double>());
+      expect(signupJson['serviceCategories'], equals(['Plumbing']));
 
       // Verify replaced into ProviderLoginScreen with prefilled email
       expect(find.byType(ProviderLoginScreen), findsOneWidget);
       expect(find.text('handyman@fixora.com'), findsOneWidget);
-      expect(find.text('Registration details captured. Please log in to continue.'), findsOneWidget);
+      expect(find.text('Provider registered successfully'), findsOneWidget);
+    });
+
+    testWidgets('8b. ProviderSignupScreen displays backend 400 validation error cleanly', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockRepo = MockAuthRepository()
+        ..signupErrorToThrow = ApiException('Company name is required', 400);
+      final authProvider = AuthProvider(mockRepo, MockNotificationRepository());
+
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const ProviderSignupScreen(),
+          authProvider: authProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_email_input')),
+        'handyman@fixora.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_password_input')),
+        'SecurePass123!',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_confirm_password_input')),
+        'SecurePass123!',
+      );
+      await tester.tap(find.byKey(const Key('provider_signup_terms_checkbox')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('provider_signup_auth_error')), findsOneWidget);
+      expect(find.text('Company name is required'), findsNWidgets(2));
+    });
+
+    testWidgets('8c. ProviderSignupScreen handles 500 Server Error cleanly and resets loading state', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockRepo = MockAuthRepository()
+        ..signupErrorToThrow = ApiException('Server Error', 500);
+      final authProvider = AuthProvider(mockRepo, MockNotificationRepository());
+
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const ProviderSignupScreen(),
+          authProvider: authProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_email_input')),
+        'handyman@fixora.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_password_input')),
+        'SecurePass123!',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_confirm_password_input')),
+        'SecurePass123!',
+      );
+      await tester.tap(find.byKey(const Key('provider_signup_terms_checkbox')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
+      await tester.pumpAndSettle();
+
+      const friendly500 =
+          'Unable to complete sign up right now. Please try again shortly.';
+      expect(find.byKey(const Key('provider_signup_auth_error')), findsOneWidget);
+      expect(find.text(friendly500), findsNWidgets(2));
+      expect(authProvider.isLoading, isFalse);
+      final submitButton = tester.widget<ElevatedButton>(
+        find.byKey(const Key('provider_signup_submit_button')),
+      );
+      expect(submitButton.onPressed, isNotNull);
+    });
+
+    testWidgets('8d. ProviderSignupScreen displays 409 conflict message and navigates to login with email', (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      const conflictMessage =
+          'A provider account with these details already exists';
+      final mockRepo = MockAuthRepository()
+        ..signupErrorToThrow = ApiException(conflictMessage, 409);
+      final authProvider = AuthProvider(mockRepo, MockNotificationRepository());
+
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const ProviderSignupScreen(),
+          authProvider: authProvider,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_email_input')),
+        'existing.pro@fixora.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_password_input')),
+        'SecurePass123!',
+      );
+      await tester.enterText(
+        find.byKey(const Key('provider_signup_confirm_password_input')),
+        'SecurePass123!',
+      );
+      await tester.tap(find.byKey(const Key('provider_signup_terms_checkbox')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('provider_signup_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(authProvider.errorStatusCode, 409);
+      expect(find.byKey(const Key('provider_signup_auth_error')), findsOneWidget);
+      expect(find.text(conflictMessage), findsNWidgets(2));
+      expect(find.widgetWithText(SnackBarAction, 'Log in'), findsOneWidget);
+      expect(
+        find.byKey(const Key('provider_signup_conflict_login_button')),
+        findsOneWidget,
+      );
+
+      // Scroll above floating SnackBar before tapping inline conflict link
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -150),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('provider_signup_conflict_login_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderLoginScreen), findsOneWidget);
+      expect(find.text('existing.pro@fixora.com'), findsOneWidget);
     });
 
     testWidgets('11. ProviderHomeScreen renders all UI sections matching reference screenshot', (tester) async {
@@ -534,55 +825,34 @@ void main() {
       // Header elements
       expect(find.byKey(const Key('provider_header_avatar_button')), findsOneWidget);
       expect(find.byKey(const Key('provider_header_company_name')), findsOneWidget);
-      expect(find.text('Facility Services'), findsOneWidget);
       expect(find.byKey(const Key('provider_header_location')), findsOneWidget);
-      expect(find.text('London, UK'), findsOneWidget);
       expect(find.byKey(const Key('provider_header_notification_button')), findsOneWidget);
+
+      // Hero headline & status
+      expect(find.text('Your Business,'), findsOneWidget);
+      expect(find.text('Our Priority.'), findsOneWidget);
+      expect(find.text('Online & Dispatch Ready'), findsOneWidget);
 
       // Welcome / Verification card
       expect(find.byKey(const Key('provider_welcome_card')), findsOneWidget);
-      expect(find.text('Welcome to Fixora'), findsOneWidget);
-      expect(find.text('Complete your company verification to unlock premium jobs.'), findsOneWidget);
       expect(find.byKey(const Key('provider_profile_completion_text')), findsOneWidget);
-      expect(find.text('0%'), findsOneWidget);
-
-      // Job Performance
-      expect(find.text('JOB PERFORMANCE'), findsOneWidget);
-      expect(find.byKey(const Key('provider_active_projects_card')), findsOneWidget);
-      expect(find.text('Active Projects'), findsOneWidget);
-      expect(find.text('In Progress'), findsOneWidget);
-      expect(find.byKey(const Key('provider_pending_quotes_card')), findsOneWidget);
-      expect(find.text('Pending Quotes'), findsOneWidget);
-      expect(find.text('Action Needed'), findsOneWidget);
 
       // Quick Actions
-      expect(find.text('Quick Actions'), findsOneWidget);
       expect(find.byKey(const Key('provider_action_schedule')), findsOneWidget);
-      expect(find.text('Schedule'), findsWidgets);
       expect(find.byKey(const Key('provider_action_rfq_inbox')), findsOneWidget);
-      expect(find.text('RFQ Inbox'), findsOneWidget);
       expect(find.byKey(const Key('provider_action_earnings')), findsOneWidget);
-      expect(find.text('Earnings'), findsWidgets);
       expect(find.byKey(const Key('provider_action_projects')), findsOneWidget);
-      expect(find.text('Projects'), findsWidgets);
 
       // Upcoming Jobs
       expect(find.text('Upcoming Jobs'), findsOneWidget);
-      expect(find.text('View All'), findsOneWidget);
-      expect(find.text('Office Cleaning'), findsOneWidget);
-      expect(find.text('ABC Hotel Group • London'), findsOneWidget);
-      expect(find.text('Tomorrow at 9:00 AM'), findsOneWidget);
-      expect(find.text('HVAC Maintenance'), findsOneWidget);
-      expect(find.text('Global Prop • Manchester'), findsOneWidget);
-      expect(find.text('In 2 hours'), findsOneWidget);
-      expect(find.text('Confirmed'), findsNWidgets(2));
+      expect(find.text('See All'), findsOneWidget);
 
-      // Provider Bottom Navigation (4 tabs: Home, Earnings, Schedule, Profile)
+      // Provider Bottom Navigation
       expect(find.byKey(const Key('provider_bottom_nav_home')), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_jobs')), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_projects')), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_earnings')), findsOneWidget);
-      expect(find.byKey(const Key('provider_bottom_nav_schedule')), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_profile')), findsOneWidget);
-      expect(find.text('Profile'), findsOneWidget);
     });
 
     testWidgets('12. ProviderHomeScreen dynamically loads company profile from SharedPreferences', (tester) async {
@@ -610,11 +880,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Apex Facility Solutions'), findsOneWidget);
+      expect(find.textContaining('Apex Facility Solutions'), findsOneWidget);
       expect(find.text('Birmingham, UK'), findsOneWidget);
       expect(find.text('75%'), findsOneWidget);
-      expect(find.text('4'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
     });
 
     testWidgets('13. Quick actions and bottom nav interaction show appropriate module alerts', (tester) async {
@@ -694,7 +962,7 @@ void main() {
       expect(find.byType(ProviderHomeScreen), findsNothing);
     });
 
-    testWidgets('15. Provider Login Continue removes LoginScreen from stack (cannot pop back) without calling API', (tester) async {
+    testWidgets('15. Provider Login success removes LoginScreen from stack (cannot pop back)', (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -726,8 +994,8 @@ void main() {
       await tester.tap(find.byKey(const Key('provider_login_submit_button')));
       await tester.pumpAndSettle();
 
-      // Verify NO login API was called
-      expect(mockRepo.loginCallCount, 0);
+      // Verify login API was called
+      expect(mockRepo.loginCallCount, 1);
 
       // Verify ProviderHomeScreen is shown
       expect(find.byType(ProviderHomeScreen), findsOneWidget);

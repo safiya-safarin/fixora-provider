@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../widgets/provider_bottom_nav_widget.dart';
+import '../../widgets/amazon_promo_banner.dart';
 import '../../models/provider_project_model.dart';
 import 'provider_live_work_screen.dart';
 import '../../repositories/provider_execution_repository.dart';
@@ -22,13 +23,13 @@ class ProviderProjectExecutionScreen extends StatefulWidget {
     this.repository,
   });
 
-  static const Color _tealColor = Color(0xFF0D6B5C);
+  static const Color _tealColor = Color(0xFF0F766E);
   static const Color _lightMint = Color(0xFFE8F5F1);
   static const Color _darkNavy = Color(0xFF0F172A);
   static const Color _bodyGrey = Color(0xFF6B7280);
   static const Color _labelGrey = Color(0xFF94A3B8);
   static const Color _borderColor = Color(0xFFE2E8F0);
-  static const Color _backgroundColor = Color(0xFFF8F9FA);
+  static const Color _backgroundColor = Color(0xFFFAF6F0);
 
   @override
   State<ProviderProjectExecutionScreen> createState() =>
@@ -220,11 +221,8 @@ class _ProviderProjectExecutionScreenState
     return Scaffold(
       backgroundColor: ProviderProjectExecutionScreen._backgroundColor,
       appBar: _buildHeader(),
-      body: SafeArea(
-        child: _buildBody(),
-      ),
-      bottomNavigationBar:
-          const ProviderBottomNavWidget(currentIndex: 0),
+      body: SafeArea(child: _buildBody()),
+      bottomNavigationBar: const ProviderBottomNavWidget(currentIndex: 2),
     );
   }
 
@@ -253,34 +251,33 @@ class _ProviderProjectExecutionScreenState
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        _project?.title.isNotEmpty == true
-                            ? _project!.title
-                            : 'ABC Business Centre',
+                        'PROVIDER PORTAL',
+                        style: GoogleFonts.poppins(
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: ProviderProjectExecutionScreen._tealColor,
+                        ),
+                      ),
+                      Text(
+                        'Project Overview',
                         key: const Key('provider_execution_project_title'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.poppins(
-                          fontSize: 16,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: ProviderProjectExecutionScreen._darkNavy,
-                        ),
-                      ),
-                      Text(
-                        '${_project?.serviceCategory ?? 'Commercial Cleaning'} • ${_project?.id ?? 'FX-1025'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: ProviderProjectExecutionScreen._bodyGrey,
                         ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(12),
@@ -330,8 +327,11 @@ class _ProviderProjectExecutionScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline_rounded,
-                  color: Colors.red, size: 48),
+              const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.red,
+                size: 48,
+              ),
               const SizedBox(height: 12),
               Text(
                 _errorMessage!,
@@ -361,8 +361,9 @@ class _ProviderProjectExecutionScreenState
     final location = p?.siteLocation.isNotEmpty == true
         ? p!.siteLocation
         : '124 Victoria St, London, SW1E 5JL';
-    final startDate =
-        p?.formattedStartDate.isNotEmpty == true ? p!.formattedStartDate : '07 Aug 2026';
+    final startDate = p?.formattedStartDate.isNotEmpty == true
+        ? p!.formattedStartDate
+        : '07 Aug 2026';
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -370,8 +371,17 @@ class _ProviderProjectExecutionScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const AmazonPromoBanner(),
+          const SizedBox(height: 16),
+
           // 1. Project Overview Card
-          _buildProjectOverviewCard(clientName, location, startDate),
+          _buildProjectOverviewCard(
+            p?.title.isNotEmpty == true ? p!.title : 'Office Cleaning',
+            p?.id ?? widget.projectId,
+            clientName,
+            location,
+            startDate,
+          ),
 
           const SizedBox(height: 16),
 
@@ -437,11 +447,16 @@ class _ProviderProjectExecutionScreenState
   }
 
   Widget _buildProjectOverviewCard(
-      String clientName, String location, String startDate) {
+    String projectTitle,
+    String projectId,
+    String clientName,
+    String location,
+    String startDate,
+  ) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: ProviderProjectExecutionScreen._borderColor),
         boxShadow: [
           BoxShadow(
@@ -462,6 +477,26 @@ class _ProviderProjectExecutionScreenState
               fontWeight: FontWeight.w700,
               color: ProviderProjectExecutionScreen._labelGrey,
               letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            projectTitle,
+            key: const Key('provider_execution_project_name'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.poppins(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: ProviderProjectExecutionScreen._darkNavy,
+            ),
+          ),
+          Text(
+            'ID: $projectId',
+            style: GoogleFonts.poppins(
+              fontSize: 9,
+              fontWeight: FontWeight.w500,
+              color: ProviderProjectExecutionScreen._labelGrey,
             ),
           ),
           const SizedBox(height: 14),
@@ -657,7 +692,7 @@ class _ProviderProjectExecutionScreenState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: ProviderProjectExecutionScreen._borderColor),
         boxShadow: [
           BoxShadow(
@@ -748,7 +783,7 @@ class _ProviderProjectExecutionScreenState
       child: Container(
         height: 140,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           color: const Color(0xFF1E293B),
         ),
         child: Stack(
@@ -762,7 +797,7 @@ class _ProviderProjectExecutionScreenState
             ),
             Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(24),
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -777,8 +812,10 @@ class _ProviderProjectExecutionScreenState
               left: 14,
               bottom: 14,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withOpacity(0.65),
                   borderRadius: BorderRadius.circular(20),

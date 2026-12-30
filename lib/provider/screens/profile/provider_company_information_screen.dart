@@ -2,14 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../shared/api/api_exception.dart';
 import '../../../shared/utils/shared_preferences_helper.dart';
+import '../../repositories/provider_profile_repository.dart';
 import '../../widgets/provider_bottom_nav_widget.dart';
 
 /// Provider Company Information Screen matching the 3 UI reference screenshots.
 /// Features Basic Information, Contact Information, Business Address (with address toggle),
 /// Save Changes & Cancel action buttons, security footer, and Provider bottom navigation.
 class ProviderCompanyInformationScreen extends StatefulWidget {
-  const ProviderCompanyInformationScreen({super.key});
+  final bool initialEditMode;
+  final IProviderProfileRepository? profileRepository;
+
+  const ProviderCompanyInformationScreen({
+    super.key,
+    this.initialEditMode = false,
+    this.profileRepository,
+  });
 
   @override
   State<ProviderCompanyInformationScreen> createState() =>
@@ -61,10 +70,13 @@ class _ProviderCompanyInformationScreenState
   bool _isDirty = false;
 
   String _versionString = 'Version 2.4.0 (Build 856)';
+  late final IProviderProfileRepository _profileRepository;
 
   @override
   void initState() {
     super.initState();
+    _profileRepository =
+        widget.profileRepository ?? ProviderProfileRepository();
     _initControllers();
     _loadInitialData();
     _loadAppVersion();
@@ -234,7 +246,128 @@ class _ProviderCompanyInformationScreenState
           _isDirty = false;
         });
       }
+
+      // Sync latest company details from backend when authenticated or injected repo is available
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) ||
+          widget.profileRepository != null) {
+        final remote = await _profileRepository.getCompany();
+        if (remote.isNotEmpty && mounted && !_isDirty) {
+          _applyCompanyData(remote);
+        }
+      }
     } catch (_) {}
+  }
+
+  String? _pickString(Map<String, dynamic> data, List<String> keys) {
+    for (final key in keys) {
+      final val = data[key];
+      if (val is String && val.trim().isNotEmpty) {
+        return val.trim();
+      }
+    }
+    return null;
+  }
+
+  void _applyCompanyData(Map<String, dynamic> data) {
+    setState(() {
+      final companyName = _pickString(data, ['companyName', 'company_name']);
+      if (companyName != null) {
+        _registeredCompanyNameController.text = companyName;
+      }
+      final tradingName = _pickString(data, ['tradingName', 'trading_name']);
+      if (tradingName != null) {
+        _tradingNameController.text = tradingName;
+      }
+      final regNo = _pickString(
+        data,
+        ['registrationNumber', 'registration_number'],
+      );
+      if (regNo != null) {
+        _registrationNumberController.text = regNo;
+      }
+      final bType = _pickString(data, ['businessType', 'business_type']);
+      if (bType != null && _businessTypeOptions.contains(bType)) {
+        _businessType = bType;
+      }
+      final yearEst = _pickString(data, ['yearEstablished', 'year_established']);
+      if (yearEst != null) {
+        _yearEstablishedController.text = yearEst;
+      }
+      final contact = _pickString(
+        data,
+        ['contactName', 'contact_name', 'primaryContactName'],
+      );
+      if (contact != null) {
+        _primaryContactNameController.text = contact;
+      }
+      final bEmail = _pickString(
+        data,
+        ['businessEmail', 'business_email', 'email'],
+      );
+      if (bEmail != null) {
+        _businessEmailController.text = bEmail;
+      }
+      final bPhone = _pickString(
+        data,
+        ['businessPhone', 'business_phone', 'phone'],
+      );
+      if (bPhone != null) {
+        _businessPhoneController.text = bPhone;
+      }
+      final website = _pickString(data, ['website']);
+      if (website != null) {
+        _websiteController.text = website;
+      }
+      final country = _pickString(data, ['country']);
+      if (country != null) {
+        _countryController.text = country;
+      }
+      final addr1 = _pickString(data, ['addressLine1', 'address_line_1']);
+      if (addr1 != null) {
+        _addressLine1Controller.text = addr1;
+      }
+      final addr2 = _pickString(data, ['addressLine2', 'address_line_2']);
+      if (addr2 != null) {
+        _addressLine2Controller.text = addr2;
+      }
+      final city = _pickString(data, ['city']);
+      if (city != null) {
+        _cityController.text = city;
+      }
+      final stateVal = _pickString(data, ['state', 'county']);
+      if (stateVal != null) {
+        _stateController.text = stateVal;
+      }
+      final postcode = _pickString(data, ['postcode', 'postalCode', 'zip']);
+      if (postcode != null) {
+        _postcodeController.text = postcode;
+      }
+      final sameAddr = data['isSameAddress'] ?? data['is_same_address'];
+      if (sameAddr is bool) {
+        _isSameAddress = sameAddr;
+      }
+      final regAddr1 = _pickString(
+        data,
+        ['regAddressLine1', 'reg_address_line_1'],
+      );
+      if (regAddr1 != null) {
+        _regAddressLine1Controller.text = regAddr1;
+      }
+      final regCity = _pickString(data, ['regCity', 'reg_city']);
+      if (regCity != null) {
+        _regCityController.text = regCity;
+      }
+      final regPost = _pickString(data, ['regPostcode', 'reg_postcode']);
+      if (regPost != null) {
+        _regPostcodeController.text = regPost;
+      }
+      final regCountry = _pickString(data, ['regCountry', 'reg_country']);
+      if (regCountry != null) {
+        _regCountryController.text = regCountry;
+      }
+      _isDirty = false;
+    });
   }
 
   Future<void> _loadAppVersion() async {
@@ -384,6 +517,35 @@ class _ProviderCompanyInformationScreenState
         'regCountry': _regCountryController.text.trim(),
       };
 
+      // Persist to backend API when authenticated or repository injected
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) ||
+          widget.profileRepository != null) {
+        try {
+          await _profileRepository.updateCompanyInfo(companyInfo);
+        } on ApiException catch (apiErr) {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                apiErr.message,
+                style: GoogleFonts.poppins(color: Colors.white, fontSize: 13),
+              ),
+              backgroundColor: const Color(0xFFE11D48),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          );
+          return;
+        } catch (_) {
+          // Offline fallback: proceed to local cache persistence below
+        }
+      }
+
       // Persist in isolated Provider session storage
       await SharedPreferencesHelper.saveProviderCompanyInfo(companyInfo);
       if (companyName.isNotEmpty) {
@@ -493,8 +655,7 @@ class _ProviderCompanyInformationScreenState
           ),
         ),
         bottomNavigationBar: const ProviderBottomNavWidget(
-          currentIndex: 3, // Profile tab is active
-          useJobsAndMessages: true, // Home, Jobs, Messages, Profile
+          currentIndex: 4, // Profile tab is active
         ),
       ),
     );

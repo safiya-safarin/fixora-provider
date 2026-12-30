@@ -16,22 +16,57 @@ class LoginResponse {
   });
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
-    final Map<String, dynamic>? userData = (json['account'] is Map<String, dynamic>)
-        ? json['account'] as Map<String, dynamic>
-        : (json['user'] is Map<String, dynamic>)
-            ? json['user'] as Map<String, dynamic>
-            : (json['company'] is Map<String, dynamic>)
-                ? json['company'] as Map<String, dynamic>
-                : (json['data'] is Map<String, dynamic>)
-                    ? json['data'] as Map<String, dynamic>
-                    : (json['provider'] is Map<String, dynamic>)
-                        ? json['provider'] as Map<String, dynamic>
-                        : null;
+    String? pickToken(Map<String, dynamic>? map) {
+      if (map == null) return null;
+      final candidate = map['token'] ?? map['accessToken'];
+      if (candidate is String && candidate.trim().isNotEmpty) {
+        return candidate.trim();
+      }
+      return null;
+    }
+
+    final Map<String, dynamic>? dataMap = json['data'] is Map<String, dynamic>
+        ? json['data'] as Map<String, dynamic>
+        : null;
+    final Map<String, dynamic>? accountMap =
+        json['account'] is Map<String, dynamic>
+            ? json['account'] as Map<String, dynamic>
+            : (dataMap?['account'] is Map<String, dynamic>
+                ? dataMap!['account'] as Map<String, dynamic>
+                : null);
+    final Map<String, dynamic>? userMap = json['user'] is Map<String, dynamic>
+        ? json['user'] as Map<String, dynamic>
+        : (dataMap?['user'] is Map<String, dynamic>
+            ? dataMap!['user'] as Map<String, dynamic>
+            : null);
+    final Map<String, dynamic>? companyMap =
+        json['company'] is Map<String, dynamic>
+            ? json['company'] as Map<String, dynamic>
+            : (dataMap?['company'] is Map<String, dynamic>
+                ? dataMap!['company'] as Map<String, dynamic>
+                : null);
+    final Map<String, dynamic>? providerMap =
+        json['provider'] is Map<String, dynamic>
+            ? json['provider'] as Map<String, dynamic>
+            : (dataMap?['provider'] is Map<String, dynamic>
+                ? dataMap!['provider'] as Map<String, dynamic>
+                : null);
+
+    final Map<String, dynamic>? userData =
+        accountMap ?? userMap ?? companyMap ?? providerMap ?? dataMap;
+
+    final String? resolvedToken = pickToken(json) ??
+        pickToken(dataMap) ??
+        pickToken(accountMap) ??
+        pickToken(userMap) ??
+        pickToken(companyMap) ??
+        pickToken(providerMap);
 
     final String? resolvedAccountType = (userData?['accountType'] ??
         userData?['type'] ??
         json['accountType'] ??
-        json['type']) as String?;
+        json['type'] ??
+        dataMap?['accountType']) as String?;
 
     final String? resolvedPropertyType = (userData?['requesterPropertyType'] ??
         userData?['propertyType'] ??
@@ -41,10 +76,9 @@ class LoginResponse {
     return LoginResponse(
       success: json['success'] == true ||
           json['status'] == 200 ||
-          json['token'] != null ||
-          json['accessToken'] != null,
+          resolvedToken != null,
       message: (json['message'] as String?) ?? '',
-      token: (json['token'] ?? json['accessToken']) as String?,
+      token: resolvedToken,
       user: userData,
       accountType: resolvedAccountType,
       requesterPropertyType: resolvedPropertyType,

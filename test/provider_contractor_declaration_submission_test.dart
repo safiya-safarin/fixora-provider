@@ -285,7 +285,7 @@ void main() {
       // Home Screen is now displayed
       expect(find.byType(ProviderHomeScreen), findsOneWidget);
       expect(find.byType(ProviderContractorDeclarationScreen), findsNothing);
-      expect(find.text('Welcome to Fixora'), findsOneWidget);
+      expect(find.text('Your Business,'), findsOneWidget);
     });
 
     // 5. Back button cannot return to the verification flow after submission

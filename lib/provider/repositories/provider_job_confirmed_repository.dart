@@ -47,11 +47,11 @@ class ProviderJobConfirmedRepository implements IProviderJobConfirmedRepository 
       return model;
     }
 
-    // 3. Attempt to fetch from backend provider RFQ / assignment endpoint
+    // 3. Attempt to fetch from Provider job details endpoint
     try {
-      final response = await _apiClient.get('${ApiList.baseUrl}/api/provider/rfqs/$projectId');
-      if (response != null &&
-          response['success'] == true &&
+      final response =
+          await _apiClient.get(ApiList.providerJobDetailsApi(projectId));
+      if (response is Map<String, dynamic> &&
           response['data'] is Map<String, dynamic>) {
         final model = ProviderJobConfirmedModel.fromJson(
           response['data'] as Map<String, dynamic>,
@@ -60,12 +60,15 @@ class ProviderJobConfirmedRepository implements IProviderJobConfirmedRepository 
         return model;
       }
     } catch (e) {
-      debugPrint('Provider assigned job fetch from backend: $e (attempting project request endpoint)');
+      debugPrint(
+        'Provider assigned job fetch from backend: $e (attempting project details endpoint)',
+      );
     }
 
-    // 4. Attempt fallback to project-request endpoint
+    // 4. Attempt fallback to Provider project details endpoint
     try {
-      final response = await _apiClient.get(ApiList.projectRequestDetailsApi(projectId));
+      final response =
+          await _apiClient.get(ApiList.providerProjectDetailsApi(projectId));
       if (response != null &&
           response['success'] == true &&
           response['data'] is Map<String, dynamic>) {
@@ -76,7 +79,7 @@ class ProviderJobConfirmedRepository implements IProviderJobConfirmedRepository 
         return model;
       }
     } catch (e) {
-      debugPrint('Project request fallback fetch: $e');
+      debugPrint('Provider project fallback fetch: $e');
     }
 
     // 5. If initialData has at least projectId, construct minimal model

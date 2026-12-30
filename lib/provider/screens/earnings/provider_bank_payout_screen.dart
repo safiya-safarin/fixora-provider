@@ -252,7 +252,7 @@ class _ProviderBankPayoutScreenState extends State<ProviderBankPayoutScreen> {
               ),
             ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 1,
+        currentIndex: 3,
       ),
     );
   }

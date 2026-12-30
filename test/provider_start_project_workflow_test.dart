@@ -16,6 +16,7 @@ import 'package:fixora_provider/provider/models/provider_project_model.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_project_details_screen.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_project_execution_screen.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_projects_screen.dart';
+import 'package:fixora_provider/provider/screens/projects/provider_rams_approval_screen.dart';
 import 'package:fixora_provider/provider/screens/projects/provider_start_job_screen.dart';
 import 'package:fixora_provider/provider/repositories/provider_project_repository.dart';
 import 'package:fixora_provider/provider/models/provider_rfq_models.dart';
@@ -356,7 +357,7 @@ void main() {
       expect(find.byType(ProviderProjectDetailsScreen), findsOneWidget);
     });
 
-    testWidgets('6. Provider Project Details screen Start Job button navigates to ProviderStartJobScreen',
+    testWidgets('6. Provider Project Details screen Start Job button opens RAMS approval then StartJobScreen',
         (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.0;
@@ -381,6 +382,10 @@ void main() {
       expect(startBtn, findsOneWidget);
 
       await tester.tap(startBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderRamsApprovalScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('provider_rams_submit_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderStartJobScreen), findsOneWidget);
@@ -441,8 +446,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open Start Job
+      // Open Start Job -> RAMS approval -> StartJobScreen
       await tester.tap(find.byKey(const Key('provider_detail_btn_start_job')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('provider_rams_submit_button')));
       await tester.pumpAndSettle();
 
       // Confirm readiness checks

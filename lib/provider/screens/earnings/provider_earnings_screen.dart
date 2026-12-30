@@ -200,6 +200,9 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                         : const Color(0xFFDC2626),
                   ),
                 );
+                if (success && widget.preloadedSummary == null) {
+                  _summary = null;
+                }
                 await _loadEarningsData();
               }
             },
@@ -269,7 +272,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
               ),
             ),
       bottomNavigationBar: const ProviderBottomNavWidget(
-        currentIndex: 1,
+        currentIndex: 3,
       ),
     );
   }
@@ -412,30 +415,37 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Available for Payout',
-                    key: const Key('provider_text_available_payout_label'),
-                    style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Available for Payout',
+                      key: const Key('provider_text_available_payout_label'),
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$currency${_formatCurrencyWithDecimals(summary.availableForPayout)}',
-                    key: const Key('provider_text_available_payout'),
-                    style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    const SizedBox(height: 2),
+                    Text(
+                      '$currency${_formatCurrencyWithDecimals(summary.availableForPayout)}',
+                      key: const Key('provider_text_available_payout'),
+                      style: GoogleFonts.poppins(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 12),
               ElevatedButton(
                 key: const Key('provider_btn_payout_now'),
                 onPressed: _handlePayoutNow,
@@ -574,15 +584,20 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Earnings Over Time',
-                key: const Key('provider_earnings_chart_title'),
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: ProviderEarningsScreen._darkNavy,
+              Flexible(
+                child: Text(
+                  'Earnings Over Time',
+                  key: const Key('provider_earnings_chart_title'),
+                  style: GoogleFonts.poppins(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: ProviderEarningsScreen._darkNavy,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(

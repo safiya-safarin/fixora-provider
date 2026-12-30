@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 /// Centralized utility for handling date, time, timezone conversions,
-/// notification scheduling triggers, and display formatting across Fixora.
+/// notification scheduling triggers, and display formatting across MasonBees.
 class ScheduleTimeHelper {
   static const String defaultDateFormat = 'dd MMM yyyy';
   static const String detailedDateFormat = 'EEE, dd MMM yyyy';

@@ -44,9 +44,7 @@ class MockNotificationRepository implements NotificationRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget buildTestApp({
-  required Widget child,
-}) {
+Widget buildTestApp({required Widget child}) {
   final mockRepo = MockAuthRepository();
   final mockNotifRepo = MockNotificationRepository();
   final authProvider = AuthProvider(mockRepo, mockNotifRepo);
@@ -88,34 +86,34 @@ void main() {
   });
 
   group('Provider Schedule Module Tests', () {
-    testWidgets('1. Schedule Quick Action appears on Provider Home', (tester) async {
+    testWidgets('1. Schedule Quick Action appears on Provider Home', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(child: const ProviderHomeScreen()),
-      );
+      await tester.pumpWidget(buildTestApp(child: const ProviderHomeScreen()));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('provider_action_schedule')), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(const Key('provider_action_schedule')),
-          matching: find.text('Schedule'),
+          matching: find.byIcon(Icons.calendar_month_outlined),
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('2. Tapping Schedule opens Provider Schedule screen', (tester) async {
+    testWidgets('2. Tapping Schedule opens Provider Schedule screen', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(child: const ProviderHomeScreen()),
-      );
+      await tester.pumpWidget(buildTestApp(child: const ProviderHomeScreen()));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('provider_action_schedule')));
@@ -124,51 +122,77 @@ void main() {
       expect(find.byType(ProviderScheduleScreen), findsOneWidget);
     });
 
-    testWidgets('3. Schedule header renders with title, subtitle, and no notification button', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '3. Schedule header renders with title, subtitle, and no notification button',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderScheduleScreen(
-            initialDate: testDate,
-            initialJobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderScheduleScreen(
+              initialDate: testDate,
+              initialJobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_schedule_title')), findsOneWidget);
-      expect(find.text('My Schedule'), findsOneWidget);
-      expect(find.text('Manage your daily work schedule.'), findsOneWidget);
-      expect(find.byKey(const Key('provider_schedule_notification_button')), findsNothing);
-      expect(find.byIcon(Icons.notifications_rounded), findsNothing);
-    });
+        expect(
+          find.byKey(const Key('provider_schedule_title')),
+          findsOneWidget,
+        );
+        expect(find.text('My Schedule'), findsOneWidget);
+        expect(find.text('Manage your daily work schedule.'), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider_schedule_notification_button')),
+          findsNothing,
+        );
+        expect(find.byIcon(Icons.notifications_rounded), findsNothing);
+      },
+    );
 
-    testWidgets('4. Selected date displays correctly on the floating date card', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '4. Selected date displays correctly on the floating date card',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderScheduleScreen(
-            initialDate: testDate,
-            initialJobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderScheduleScreen(
+              initialDate: testDate,
+              initialJobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_schedule_selected_date_card')), findsOneWidget);
-      expect(find.byKey(const Key('provider_schedule_date_label')), findsOneWidget);
-      expect(find.byKey(const Key('provider_schedule_date_value')), findsOneWidget);
-      expect(find.text('October 24, 2023'), findsOneWidget);
-      expect(find.byKey(const Key('provider_schedule_calendar_button')), findsOneWidget);
-    });
+        expect(
+          find.byKey(const Key('provider_schedule_selected_date_card')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_schedule_date_label')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_schedule_date_value')),
+          findsOneWidget,
+        );
+        expect(find.text('October 24, 2023'), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider_schedule_calendar_button')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('5. Today/Week/Month filters work and update schedule list', (tester) async {
+    testWidgets('5. Today/Week/Month filters work and update schedule list', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -207,35 +231,43 @@ void main() {
       expect(find.text('Deep Sanitization'), findsOneWidget);
     });
 
-    testWidgets('6. Timeline displays jobs chronologically with times and connectors', (tester) async {
-      tester.view.physicalSize = const Size(800, 2000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '6. Timeline displays jobs chronologically with times and connectors',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderScheduleScreen(
-            initialDate: testDate,
-            initialJobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderScheduleScreen(
+              initialDate: testDate,
+              initialJobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_job_time_PROP-JOB-001')), findsOneWidget);
-      expect(find.text('09:00'), findsOneWidget);
-      expect(find.text('11:30'), findsOneWidget);
-      expect(find.text('02:00'), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider_job_time_PROP-JOB-001')),
+          findsOneWidget,
+        );
+        expect(find.text('09:00'), findsOneWidget);
+        expect(find.text('11:30'), findsOneWidget);
+        expect(find.text('02:00'), findsOneWidget);
 
-      // Verify vertical ordering: 09:00 above 11:30 above 02:00
-      final y1 = tester.getTopLeft(find.text('09:00')).dy;
-      final y2 = tester.getTopLeft(find.text('11:30')).dy;
-      final y3 = tester.getTopLeft(find.text('02:00')).dy;
-      expect(y1, lessThan(y2));
-      expect(y2, lessThan(y3));
-    });
+        // Verify vertical ordering: 09:00 above 11:30 above 02:00
+        final y1 = tester.getTopLeft(find.text('09:00')).dy;
+        final y2 = tester.getTopLeft(find.text('11:30')).dy;
+        final y3 = tester.getTopLeft(find.text('02:00')).dy;
+        expect(y1, lessThan(y2));
+        expect(y2, lessThan(y3));
+      },
+    );
 
-    testWidgets('7. Status badges display correctly (Confirmed, Pending)', (tester) async {
+    testWidgets('7. Status badges display correctly (Confirmed, Pending)', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 2000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -254,7 +286,9 @@ void main() {
       expect(find.text('PENDING'), findsOneWidget);
     });
 
-    testWidgets('8. Upcoming jobs render with date badge and details', (tester) async {
+    testWidgets('8. Upcoming jobs render with date badge and details', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -269,18 +303,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_schedule_upcoming_heading')), findsOneWidget);
+      expect(
+        find.byKey(const Key('provider_schedule_upcoming_heading')),
+        findsOneWidget,
+      );
       expect(find.text('Upcoming'), findsOneWidget);
 
       // Upcoming job: Plumbing Repair on Oct 25
-      expect(find.byKey(const Key('provider_upcoming_job_PROP-JOB-004')), findsOneWidget);
+      expect(
+        find.byKey(const Key('provider_upcoming_job_PROP-JOB-004')),
+        findsOneWidget,
+      );
       expect(find.text('Plumbing Repair'), findsOneWidget);
       expect(find.text('OCT'), findsOneWidget);
       expect(find.text('25'), findsOneWidget);
       expect(find.textContaining('Hilton Central'), findsOneWidget);
     });
 
-    testWidgets('9. Full Calendar navigation works via calendar button', (tester) async {
+    testWidgets('9. Full Calendar navigation works via calendar button', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -295,7 +337,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('provider_schedule_calendar_button')));
+      await tester.tap(
+        find.byKey(const Key('provider_schedule_calendar_button')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderFullCalendarScreen), findsOneWidget);
@@ -303,135 +347,175 @@ void main() {
       expect(find.text('Full Calendar'), findsOneWidget);
     });
 
-    testWidgets('10. Previous and next month navigation works in Full Calendar', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '10. Previous and next month navigation works in Full Calendar',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderFullCalendarScreen(
-            initialDate: testDate,
-            jobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderFullCalendarScreen(
+              initialDate: testDate,
+              jobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('October 2023'), findsOneWidget);
+        expect(find.text('October 2023'), findsOneWidget);
 
-      // Next month
-      await tester.tap(find.byKey(const Key('provider_calendar_next_month')));
-      await tester.pumpAndSettle();
-      expect(find.text('November 2023'), findsOneWidget);
+        // Next month
+        await tester.tap(find.byKey(const Key('provider_calendar_next_month')));
+        await tester.pumpAndSettle();
+        expect(find.text('November 2023'), findsOneWidget);
 
-      // Prev month twice
-      await tester.tap(find.byKey(const Key('provider_calendar_prev_month')));
-      await tester.pumpAndSettle();
-      expect(find.text('October 2023'), findsOneWidget);
+        // Prev month twice
+        await tester.tap(find.byKey(const Key('provider_calendar_prev_month')));
+        await tester.pumpAndSettle();
+        expect(find.text('October 2023'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('provider_calendar_prev_month')));
-      await tester.pumpAndSettle();
-      expect(find.text('September 2023'), findsOneWidget);
-    });
+        await tester.tap(find.byKey(const Key('provider_calendar_prev_month')));
+        await tester.pumpAndSettle();
+        expect(find.text('September 2023'), findsOneWidget);
+      },
+    );
 
-    testWidgets('11. Calendar date selection works and highlights selected date', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '11. Calendar date selection works and highlights selected date',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderFullCalendarScreen(
-            initialDate: testDate,
-            jobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderFullCalendarScreen(
+              initialDate: testDate,
+              jobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Select October 4
-      final day4Key = const Key('provider_calendar_day_2023_10_4');
-      await tester.tap(find.byKey(day4Key));
-      await tester.pumpAndSettle();
+        // Select October 4
+        final day4Key = const Key('provider_calendar_day_2023_10_4');
+        await tester.tap(find.byKey(day4Key));
+        await tester.pumpAndSettle();
 
-      // Schedule Overview updates to Oct 4, 2023
-      expect(find.text('Oct 4, 2023'), findsOneWidget);
-      expect(find.text('Deep Sanitization'), findsOneWidget);
-    });
+        // Schedule Overview updates to Oct 4, 2023
+        expect(find.text('Oct 4, 2023'), findsOneWidget);
+        expect(find.text('Deep Sanitization'), findsOneWidget);
+      },
+    );
 
-    testWidgets('12. Dates with scheduled jobs show indicator dots in calendar', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '12. Dates with scheduled jobs show indicator dots in calendar',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderFullCalendarScreen(
-            initialDate: testDate,
-            jobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderFullCalendarScreen(
+              initialDate: testDate,
+              jobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Days with scheduled jobs in referenceSampleJobs: 4, 9, 11, 17, 20, 24
-      expect(find.byKey(const Key('provider_calendar_dot_2023_10_4')), findsOneWidget);
-      expect(find.byKey(const Key('provider_calendar_dot_2023_10_9')), findsOneWidget);
-      expect(find.byKey(const Key('provider_calendar_dot_2023_10_11')), findsOneWidget);
-      expect(find.byKey(const Key('provider_calendar_dot_2023_10_17')), findsOneWidget);
-      expect(find.byKey(const Key('provider_calendar_dot_2023_10_20')), findsOneWidget);
-      expect(find.byKey(const Key('provider_calendar_dot_2023_10_24')), findsOneWidget);
-    });
+        // Days with scheduled jobs in referenceSampleJobs: 4, 9, 11, 17, 20, 24
+        expect(
+          find.byKey(const Key('provider_calendar_dot_2023_10_4')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_calendar_dot_2023_10_9')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_calendar_dot_2023_10_11')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_calendar_dot_2023_10_17')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_calendar_dot_2023_10_20')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_calendar_dot_2023_10_24')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('13. Schedule Overview updates when date changes in Full Calendar', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '13. Schedule Overview updates when date changes in Full Calendar',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderFullCalendarScreen(
-            initialDate: testDate,
-            jobs: sampleJobs,
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderFullCalendarScreen(
+              initialDate: testDate,
+              jobs: sampleJobs,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Initially Oct 24: Office Cleaning, Electrical Inspection, HVAC
-      expect(find.text('Office Cleaning'), findsOneWidget);
+        // Initially Oct 24: Office Cleaning, Electrical Inspection, HVAC
+        expect(find.text('Office Cleaning'), findsOneWidget);
 
-      // Tap an empty day (e.g. October 15)
-      await tester.tap(find.byKey(const Key('provider_calendar_day_2023_10_15')));
-      await tester.pumpAndSettle();
+        // Tap an empty day (e.g. October 15)
+        await tester.tap(
+          find.byKey(const Key('provider_calendar_day_2023_10_15')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_calendar_empty_overview')), findsOneWidget);
-      expect(find.text('No jobs scheduled for this date'), findsOneWidget);
-    });
+        expect(
+          find.byKey(const Key('provider_calendar_empty_overview')),
+          findsOneWidget,
+        );
+        expect(find.text('No jobs scheduled for this date'), findsOneWidget);
+      },
+    );
 
-    testWidgets('14. Time formatting and timezone handling format cleanly without date shift', (tester) async {
-      final localMorningTime = DateTime(2023, 10, 24, 9, 30);
-      final formatted = ScheduleTimeHelper.formatTime12h(localMorningTime);
-      expect(formatted, equals('09:30 AM'));
+    testWidgets(
+      '14. Time formatting and timezone handling format cleanly without date shift',
+      (tester) async {
+        final localMorningTime = DateTime(2023, 10, 24, 9, 30);
+        final formatted = ScheduleTimeHelper.formatTime12h(localMorningTime);
+        expect(formatted, equals('09:30 AM'));
 
-      final localAfternoonTime = DateTime(2023, 10, 24, 15, 0);
-      final formattedAfternoon = ScheduleTimeHelper.formatTime12h(localAfternoonTime);
-      expect(formattedAfternoon, equals('03:00 PM'));
+        final localAfternoonTime = DateTime(2023, 10, 24, 15, 0);
+        final formattedAfternoon = ScheduleTimeHelper.formatTime12h(
+          localAfternoonTime,
+        );
+        expect(formattedAfternoon, equals('03:00 PM'));
 
-      final job = ProviderScheduleJob(
-        id: 'TZ-TEST',
-        title: 'TZ Job',
-        clientOrCompany: 'Client',
-        location: 'London',
-        scheduledDateTime: DateTime(2023, 10, 24, 14, 0),
-      );
+        final job = ProviderScheduleJob(
+          id: 'TZ-TEST',
+          title: 'TZ Job',
+          clientOrCompany: 'Client',
+          location: 'London',
+          scheduledDateTime: DateTime(2023, 10, 24, 14, 0),
+        );
 
-      expect(job.formattedTime12h, equals('02:00 PM'));
-      expect(job.timeDigits12h, equals('02:00'));
-      expect(job.timePeriod, equals('PM'));
-      expect(job.formattedDate, equals('October 24, 2023'));
-    });
+        expect(job.formattedTime12h, equals('02:00 PM'));
+        expect(job.timeDigits12h, equals('02:00'));
+        expect(job.timePeriod, equals('PM'));
+        expect(job.formattedDate, equals('October 24, 2023'));
+      },
+    );
 
     testWidgets('15. Empty and error states render correctly', (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
@@ -450,9 +534,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_schedule_empty_state')), findsOneWidget);
+      expect(
+        find.byKey(const Key('provider_schedule_empty_state')),
+        findsOneWidget,
+      );
       expect(find.text('No Scheduled Jobs'), findsOneWidget);
-      expect(find.text('Backend provider schedule API integration is pending.'), findsOneWidget);
+      expect(
+        find.text('Backend provider schedule API integration is pending.'),
+        findsOneWidget,
+      );
 
       // 2. Error State with Retry Button
       await tester.pumpWidget(
@@ -466,50 +556,75 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_schedule_error_state')), findsOneWidget);
-      expect(find.byKey(const Key('provider_schedule_retry_button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('provider_schedule_error_state')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('provider_schedule_retry_button')),
+        findsOneWidget,
+      );
 
       // Tap retry clears error
       await tester.tap(find.byKey(const Key('provider_schedule_retry_button')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('provider_schedule_error_state')), findsNothing);
-    });
-
-    testWidgets('16. Provider bottom navigation renders with Schedule tab active and transitions', (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
-
-      await tester.pumpWidget(
-        buildTestApp(
-          child: ProviderScheduleScreen(
-            initialDate: testDate,
-            initialJobs: sampleJobs,
-          ),
-        ),
+      expect(
+        find.byKey(const Key('provider_schedule_error_state')),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ProviderBottomNavWidget), findsOneWidget);
-      final nav = tester.widget<ProviderBottomNavWidget>(find.byType(ProviderBottomNavWidget));
-      expect(nav.currentIndex, equals(2)); // Schedule is active
-
-      // Tap Home -> navigates to ProviderHomeScreen
-      await tester.tap(find.byKey(const Key('provider_bottom_nav_home')));
-      await tester.pumpAndSettle();
-      expect(find.byType(ProviderHomeScreen), findsOneWidget);
     });
 
-    testWidgets('17. Domestic and Commercial regression isolation is strictly maintained', (tester) async {
-      final role = await SharedPreferencesHelper.getUserRole();
-      expect(role, equals('provider'));
+    testWidgets(
+      '16. Provider bottom navigation renders five tabs without Schedule selected',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final token = await SharedPreferencesHelper.getToken();
-      expect(token, equals('mock-provider-jwt-token'));
+        await tester.pumpWidget(
+          buildTestApp(
+            child: ProviderScheduleScreen(
+              initialDate: testDate,
+              initialJobs: sampleJobs,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Ensure no Requester or Domestic/Commercial APIs are invoked
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('requester_active_session'), isNull);
-    });
+        expect(find.byType(ProviderBottomNavWidget), findsOneWidget);
+        final nav = tester.widget<ProviderBottomNavWidget>(
+          find.byType(ProviderBottomNavWidget),
+        );
+        expect(nav.currentIndex, equals(-1));
+        expect(
+          find.byKey(const Key('provider_bottom_nav_projects')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_bottom_nav_schedule')),
+          findsNothing,
+        );
+
+        // Tap Home -> navigates to ProviderHomeScreen
+        await tester.tap(find.byKey(const Key('provider_bottom_nav_home')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderHomeScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '17. Domestic and Commercial regression isolation is strictly maintained',
+      (tester) async {
+        final role = await SharedPreferencesHelper.getUserRole();
+        expect(role, equals('provider'));
+
+        final token = await SharedPreferencesHelper.getToken();
+        expect(token, equals('mock-provider-jwt-token'));
+
+        // Ensure no Requester or Domestic/Commercial APIs are invoked
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('requester_active_session'), isNull);
+      },
+    );
   });
 }

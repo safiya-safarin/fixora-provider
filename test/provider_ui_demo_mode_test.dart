@@ -117,8 +117,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'auth_token': 'demo-token',
       'account_type': 'Provider',
-      'user_name': 'Fixora Pro Services Ltd',
-      'user_email': 'contact@fixorapro.com',
+      'user_name': 'MasonBees Pro Services Ltd',
+      'user_email': 'contact@masonbeespro.com',
     });
     ProviderDemoMode.enable();
     ProviderDemoRepository.resetAll();
@@ -155,8 +155,8 @@ void main() {
       expect(rfqs.first.clientCompany, equals('ABC Hotel Group'));
 
       final company = ProviderDemoRepository.getCompanyProfile();
-      expect(company.companyName, equals('Fixora Pro Services Ltd'));
-      expect(company.email, equals('contact@fixorapro.com'));
+      expect(company.companyName, equals('MasonBees Pro Services Ltd'));
+      expect(company.email, equals('contact@masonbeespro.com'));
       expect(company.rating, equals(4.9));
     });
 
@@ -179,8 +179,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderHomeScreen), findsOneWidget);
-      expect(find.text('JOB PERFORMANCE'), findsOneWidget);
-      expect(find.text('Quick Actions'), findsOneWidget);
+      expect(find.text('Your Business,'), findsOneWidget);
       expect(find.text('Upcoming Jobs'), findsOneWidget);
     });
 

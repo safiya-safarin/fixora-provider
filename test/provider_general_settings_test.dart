@@ -121,7 +121,7 @@ void main() {
 
       // Bottom Actions
       expect(find.byKey(const Key('provider_btn_contact_support')), findsOneWidget);
-      expect(find.text('Contact Fixora Support'), findsOneWidget);
+      expect(find.text('Contact MasonBees Support'), findsOneWidget);
       expect(find.byKey(const Key('provider_btn_logout')), findsOneWidget);
       expect(find.text('Log Out'), findsOneWidget);
 
@@ -436,7 +436,7 @@ void main() {
       await tester.tap(find.byKey(const Key('provider_btn_contact_support')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Contact Fixora Support'), findsWidgets);
+      expect(find.text('Contact MasonBees Support'), findsWidgets);
       expect(find.text('Close'), findsOneWidget);
 
       await tester.tap(find.text('Close'));

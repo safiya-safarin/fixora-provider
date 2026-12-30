@@ -44,7 +44,9 @@ class MockExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<ProviderProjectActivityModel> uploadPhoto(
-      String projectId, String filePath) async {
+    String projectId,
+    String filePath,
+  ) async {
     return ProviderProjectActivityModel(
       id: 'ACT-1',
       projectId: projectId,
@@ -56,7 +58,9 @@ class MockExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<ProviderProjectActivityModel> addNote(
-      String projectId, String note) async {
+    String projectId,
+    String note,
+  ) async {
     return ProviderProjectActivityModel(
       id: 'ACT-2',
       projectId: projectId,
@@ -69,13 +73,18 @@ class MockExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<ProviderProjectMaterialModel> addMaterial(
-      String projectId, ProviderProjectMaterialModel material) async {
+    String projectId,
+    ProviderProjectMaterialModel material,
+  ) async {
     return material;
   }
 
   @override
   Future<ProviderProjectActivityModel> reportIssue(
-      String projectId, String title, String description) async {
+    String projectId,
+    String title,
+    String description,
+  ) async {
     return ProviderProjectActivityModel(
       id: 'ACT-3',
       projectId: projectId,
@@ -88,7 +97,8 @@ class MockExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<List<ProviderProjectActivityModel>> getActivities(
-      String projectId) async {
+    String projectId,
+  ) async {
     return [];
   }
 
@@ -103,19 +113,23 @@ class MockExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<ProviderCompletionReportModel> getCompletionReport(
-      String projectId) async {
+    String projectId,
+  ) async {
     return completeWork(projectId);
   }
 
   @override
   Future<ProviderCompletionReportModel> submitVerification(
-      String projectId, ProviderCompletionReportModel report) async {
+    String projectId,
+    ProviderCompletionReportModel report,
+  ) async {
     return report;
   }
 
   @override
   Future<ProviderPaymentStatusModel> requestPayment(
-      ProviderPaymentRequestModel request) async {
+    ProviderPaymentRequestModel request,
+  ) async {
     return ProviderPaymentStatusModel(
       projectId: request.projectId,
       projectName: 'ABC Business Centre',
@@ -168,84 +182,119 @@ void main() {
   });
 
   group('Screen 1 – ProviderProjectExecutionScreen Tests', () {
-    testWidgets('1. Header renders back arrow, title, subtitle, and status badge',
-        (tester) async {
-      final repo = MockExecutionRepository(project: testProject);
+    testWidgets(
+      '1. Header renders back arrow, title, subtitle, and status badge',
+      (tester) async {
+        tester.view.physicalSize = const Size(392, 850);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderProjectExecutionScreen(
-            projectId: testProject.id,
-            preloadedProject: testProject,
-            repository: repo,
+        final repo = MockExecutionRepository(project: testProject);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ProviderProjectExecutionScreen(
+              projectId: testProject.id,
+              preloadedProject: testProject,
+              repository: repo,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_execution_btn_back')),
-          findsOneWidget);
-      expect(find.byKey(const Key('provider_execution_project_title')),
-          findsOneWidget);
-      expect(find.text('ABC Business Centre'), findsOneWidget);
-      expect(find.text('Commercial Cleaning • FX-1025'), findsOneWidget);
-      expect(find.text('IN PROGRESS'), findsOneWidget);
-    });
+        expect(
+          find.byKey(const Key('provider_execution_btn_back')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_execution_project_title')),
+          findsOneWidget,
+        );
+        expect(find.text('PROVIDER PORTAL'), findsOneWidget);
+        expect(find.text('Project Overview'), findsOneWidget);
+        expect(find.text('ABC Business Centre'), findsOneWidget);
+        expect(find.text('IN PROGRESS'), findsOneWidget);
+        expect(find.byKey(const Key('amazon_promo_banner')), findsOneWidget);
+        expect(
+          find.text('Grow Your Business\nwith Amazon Ads'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('2. Project overview card displays client, location, date, and duration',
-        (tester) async {
-      final repo = MockExecutionRepository(project: testProject);
+    testWidgets(
+      '2. Project overview card displays client, location, date, and duration',
+      (tester) async {
+        final repo = MockExecutionRepository(project: testProject);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderProjectExecutionScreen(
-            projectId: testProject.id,
-            preloadedProject: testProject,
-            repository: repo,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ProviderProjectExecutionScreen(
+              projectId: testProject.id,
+              preloadedProject: testProject,
+              repository: repo,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_execution_client_name')),
-          findsOneWidget);
-      expect(find.text('ABC Business Centre Ltd'), findsOneWidget);
-      expect(find.byKey(const Key('provider_execution_location')),
-          findsOneWidget);
-      expect(find.text('124 Victoria St, London, SW1E 5JL'), findsOneWidget);
-      expect(find.byKey(const Key('provider_execution_start_date')),
-          findsOneWidget);
-      expect(find.text('Aug 7, 2026'), findsOneWidget);
-      expect(find.text('~4 Hours'), findsOneWidget);
-    });
+        expect(
+          find.byKey(const Key('provider_execution_client_name')),
+          findsOneWidget,
+        );
+        expect(find.text('ABC Business Centre Ltd'), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider_execution_location')),
+          findsOneWidget,
+        );
+        expect(find.text('124 Victoria St, London, SW1E 5JL'), findsOneWidget);
+        expect(
+          find.byKey(const Key('provider_execution_start_date')),
+          findsOneWidget,
+        );
+        expect(find.text('Aug 7, 2026'), findsOneWidget);
+        expect(find.text('~4 Hours'), findsOneWidget);
+      },
+    );
 
-    testWidgets('3. Project documents section renders PDF items and opens on tap',
-        (tester) async {
-      final repo = MockExecutionRepository(project: testProject);
+    testWidgets(
+      '3. Project documents section renders PDF items and opens on tap',
+      (tester) async {
+        final repo = MockExecutionRepository(project: testProject);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderProjectExecutionScreen(
-            projectId: testProject.id,
-            preloadedProject: testProject,
-            repository: repo,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ProviderProjectExecutionScreen(
+              projectId: testProject.id,
+              preloadedProject: testProject,
+              repository: repo,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('provider_doc_safety_protocol')),
-          findsOneWidget);
-      expect(find.byKey(const Key('provider_doc_service_requirements')),
-          findsOneWidget);
+        expect(
+          find.byKey(const Key('provider_doc_safety_protocol')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('provider_doc_service_requirements')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byKey(const Key('provider_doc_safety_protocol')));
-      await tester.pump();
-      expect(find.text('Opening Site Safety Protocol.pdf...'), findsOneWidget);
-    });
+        await tester.tap(find.byKey(const Key('provider_doc_safety_protocol')));
+        await tester.pump();
+        expect(
+          find.text('Opening Site Safety Protocol.pdf...'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('4. Site photo badge displays and opens photo preview dialog',
-        (tester) async {
+    testWidgets('4. Site photo badge displays and opens photo preview dialog', (
+      tester,
+    ) async {
       final repo = MockExecutionRepository(project: testProject);
 
       await tester.pumpWidget(
@@ -274,70 +323,81 @@ void main() {
       expect(find.text('Site Photos (4)'), findsNothing);
     });
 
-    testWidgets('5. Start Work button validates and navigates to ProviderLiveWorkScreen',
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '5. Start Work button validates and navigates to ProviderLiveWorkScreen',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      final repo = MockExecutionRepository(project: testProject);
+        final repo = MockExecutionRepository(project: testProject);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderProjectExecutionScreen(
-            projectId: testProject.id,
-            preloadedProject: testProject,
-            repository: repo,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ProviderProjectExecutionScreen(
+              projectId: testProject.id,
+              preloadedProject: testProject,
+              repository: repo,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final startBtn = find.byKey(const Key('provider_execution_btn_start_work'));
-      expect(startBtn, findsOneWidget);
-      expect(find.text('Start Work'), findsOneWidget);
+        final startBtn = find.byKey(
+          const Key('provider_execution_btn_start_work'),
+        );
+        expect(startBtn, findsOneWidget);
+        expect(find.text('Start Work'), findsOneWidget);
 
-      await tester.tap(startBtn);
-      await tester.pumpAndSettle();
+        await tester.tap(startBtn);
+        await tester.pumpAndSettle();
 
-      expect(repo.startWorkCalled, isTrue);
-      expect(find.byType(ProviderLiveWorkScreen), findsOneWidget);
-    });
+        expect(repo.startWorkCalled, isTrue);
+        expect(find.byType(ProviderLiveWorkScreen), findsOneWidget);
+      },
+    );
 
-    testWidgets('6. Non-Provider session blocks Start Work with unauthorized warning',
-        (tester) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+    testWidgets(
+      '6. Non-Provider session blocks Start Work with unauthorized warning',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
 
-      SharedPreferences.setMockInitialValues({
-        'account_type': 'Domestic',
-        'auth_token': 'domestic-jwt',
-      });
+        SharedPreferences.setMockInitialValues({
+          'account_type': 'Domestic',
+          'auth_token': 'domestic-jwt',
+        });
 
-      final repo = MockExecutionRepository(project: testProject);
+        final repo = MockExecutionRepository(project: testProject);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderProjectExecutionScreen(
-            projectId: testProject.id,
-            preloadedProject: testProject,
-            repository: repo,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ProviderProjectExecutionScreen(
+              projectId: testProject.id,
+              preloadedProject: testProject,
+              repository: repo,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('provider_execution_btn_start_work')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('provider_execution_btn_start_work')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(repo.startWorkCalled, isFalse);
-      expect(find.text('Unauthorized: Only Providers can start work.'),
-          findsOneWidget);
-    });
+        expect(repo.startWorkCalled, isFalse);
+        expect(
+          find.text('Unauthorized: Only Providers can start work.'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('7. Preserves existing Provider bottom navigation',
-        (tester) async {
+    testWidgets('7. Preserves existing Provider bottom navigation', (
+      tester,
+    ) async {
       final repo = MockExecutionRepository(project: testProject);
 
       await tester.pumpWidget(

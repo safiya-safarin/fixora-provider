@@ -21,12 +21,35 @@ class ProviderProjectFilterTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildTabItem(ProviderProjectTab.all, 'All', 'provider_tab_all'),
-          _buildTabItem(ProviderProjectTab.active, 'Active', 'provider_tab_active'),
-          _buildTabItem(ProviderProjectTab.upcoming, 'Upcoming', 'provider_tab_upcoming'),
-          _buildTabItem(ProviderProjectTab.completed, 'Completed', 'provider_tab_completed'),
+          Expanded(
+            child: _buildTabItem(
+              ProviderProjectTab.all,
+              'All',
+              'provider_tab_all',
+            ),
+          ),
+          Expanded(
+            child: _buildTabItem(
+              ProviderProjectTab.active,
+              'Active',
+              'provider_tab_active',
+            ),
+          ),
+          Expanded(
+            child: _buildTabItem(
+              ProviderProjectTab.upcoming,
+              'Upcoming',
+              'provider_tab_upcoming',
+            ),
+          ),
+          Expanded(
+            child: _buildTabItem(
+              ProviderProjectTab.completed,
+              'Completed',
+              'provider_tab_completed',
+            ),
+          ),
         ],
       ),
     );
@@ -39,12 +62,15 @@ class ProviderProjectFilterTabs extends StatelessWidget {
       key: Key(keyString),
       onTap: () => onTabSelected(tab),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
               title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.poppins(
                 fontSize: 13.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -66,4 +92,3 @@ class ProviderProjectFilterTabs extends StatelessWidget {
     );
   }
 }
-

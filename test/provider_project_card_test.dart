@@ -63,11 +63,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Office HVAC Maintenance'), findsOneWidget);
-    expect(find.text('London Business Centre'), findsOneWidget);
-    expect(find.text('London'), findsOneWidget);
+    expect(find.text('London Business Centre • London'), findsOneWidget);
     expect(find.text('HVAC Services'), findsOneWidget);
     expect(find.text('IN PROGRESS'), findsOneWidget);
-    expect(find.text('WORK PROGRESS'), findsOneWidget);
+    expect(find.text('Due: Oct 24, 2023'), findsOneWidget);
+    expect(find.text('Work Progress'), findsOneWidget);
+    expect(find.text('Update'), findsOneWidget);
     expect(find.text('65%'), findsOneWidget);
     expect(find.byKey(const Key('provider_project_progress_bar_PRJ-HVAC')), findsOneWidget);
   });
@@ -89,9 +90,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Commercial Plumbing Repair'), findsOneWidget);
-    expect(find.text('Grand Hotel'), findsOneWidget);
-    expect(find.text('UPCOMING'), findsOneWidget);
-    expect(find.text('Oct 26, 2023 - 09:30 AM'), findsOneWidget);
+    expect(find.text('Grand Hotel • Manchester'), findsOneWidget);
+    expect(find.text('CONFIRMED'), findsOneWidget);
+    expect(find.text('Oct 26, 2023 • 09:30 AM'), findsOneWidget);
 
     final startBtn = find.byKey(const Key('provider_btn_start_job_PRJ-PLUMB'));
     expect(startBtn, findsOneWidget);
@@ -118,8 +119,9 @@ void main() {
     expect(find.text('COMPLETED'), findsNWidgets(2));
     expect(find.text('PAID'), findsOneWidget);
     expect(find.text('UNPAID'), findsOneWidget);
-    expect(find.text('Oct 20, 2023'), findsOneWidget);
-    expect(find.text('Oct 18, 2023'), findsOneWidget);
+    expect(find.text('Westfield Properties • London'), findsOneWidget);
+    expect(find.text('Completed on Oct 20, 2023'), findsOneWidget);
+    expect(find.text('Completed on Oct 18, 2023'), findsOneWidget);
   });
 }
 

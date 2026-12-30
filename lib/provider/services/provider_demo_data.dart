@@ -6,9 +6,9 @@ import '../models/provider_demo_models.dart';
 class ProviderDemoData {
   // ── 1. PROVIDER PROFILE & COMPANY ──
   static const ProviderDemoProfile profile = ProviderDemoProfile(
-    companyName: 'Fixora Pro Services Ltd',
+    companyName: 'MasonBees Pro Services Ltd',
     contactPerson: 'Alex Thompson',
-    email: 'contact@fixorapro.com',
+    email: 'contact@masonbeespro.com',
     phone: '+44 20 7123 4567',
     location: 'London',
     address: '123 Business Way, Greater London, W1B 2BC',
@@ -425,7 +425,7 @@ class ProviderDemoData {
   static final ProviderVerificationDraft prefilledVerificationDraft =
       ProviderVerificationDraft(
     // Step 1: Company Information
-    companyName: 'Fixora Pro Services Ltd',
+    companyName: 'MasonBees Pro Services Ltd',
     registrationNumber: '12345678',
     country: 'England',
     addressLine1: '123 Business Way',
@@ -436,7 +436,7 @@ class ProviderDemoData {
     contactFullName: 'Alex Thompson',
     contactJobTitle: 'Managing Director',
     contactPhone: '+44 20 7123 4567',
-    contactEmail: 'contact@fixorapro.com',
+    contactEmail: 'contact@masonbeespro.com',
     selectedRegions: ['Greater London', 'Manchester', 'Midlands'],
     workType: 'Both',
     selectedServices: ['Plumbing', 'Electrical', 'HVAC'],

@@ -20,13 +20,13 @@ class ProviderStartJobScreen extends StatefulWidget {
     this.repository,
   });
 
-  static const Color _tealColor = Color(0xFF0D6B5C);
+  static const Color _tealColor = Color(0xFF0F766E);
   static const Color _lightMint = Color(0xFFE8F5F1);
   static const Color _darkNavy = Color(0xFF0F172A);
   static const Color _bodyGrey = Color(0xFF6B7280);
   static const Color _labelGrey = Color(0xFF94A3B8);
   static const Color _borderColor = Color(0xFFE2E8F0);
-  static const Color _backgroundColor = Color(0xFFF8F9FA);
+  static const Color _backgroundColor = Color(0xFFFAF6F0);
 
   @override
   State<ProviderStartJobScreen> createState() => _ProviderStartJobScreenState();
@@ -235,9 +235,7 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
     return Scaffold(
       backgroundColor: ProviderStartJobScreen._backgroundColor,
       appBar: _buildHeader(),
-      body: SafeArea(
-        child: _buildBody(),
-      ),
+      body: SafeArea(child: _buildBody()),
     );
   }
 
@@ -450,15 +448,13 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
               key: const Key('provider_start_job_btn_submit'),
               onPressed: _isStartingJob ? null : _handleStartJob,
               style: ElevatedButton.styleFrom(
-                backgroundColor: bothChecked
-                    ? ProviderStartJobScreen._tealColor
-                    : ProviderStartJobScreen._tealColor.withOpacity(0.85),
+                backgroundColor: ProviderStartJobScreen._tealColor,
                 foregroundColor: Colors.white,
-                disabledBackgroundColor:
-                    ProviderStartJobScreen._tealColor.withOpacity(0.5),
+                disabledBackgroundColor: ProviderStartJobScreen._tealColor
+                    .withOpacity(0.5),
                 elevation: bothChecked ? 1 : 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(24),
                 ),
               ),
               child: _isStartingJob
@@ -526,7 +522,7 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: ProviderStartJobScreen._borderColor,
           width: 1,
@@ -570,6 +566,8 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
                           ? project.title
                           : 'Untitled Project',
                       key: const Key('provider_start_job_project_title'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -583,6 +581,8 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
                           ? project.clientName
                           : 'Client not specified',
                       key: const Key('provider_start_job_client_name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
@@ -633,6 +633,8 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
                           ? project.siteLocation
                           : 'Location not specified',
                       key: const Key('provider_start_job_location'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -681,6 +683,8 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
                     Text(
                       project.formattedScheduledDateTimeLong,
                       key: const Key('provider_start_job_scheduled_time'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -707,12 +711,12 @@ class _ProviderStartJobScreenState extends State<ProviderStartJobScreen> {
     return InkWell(
       key: key,
       onTap: () => onChanged(!isChecked),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(24),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isChecked
                 ? ProviderStartJobScreen._tealColor

@@ -26,13 +26,13 @@ class ProviderLiveWorkScreen extends StatefulWidget {
     this.filePickerOverride,
   });
 
-  static const Color _tealColor = Color(0xFF0D6B5C);
+  static const Color _tealColor = Color(0xFF0F766E);
   static const Color _lightMint = Color(0xFFE8F5F1);
   static const Color _darkNavy = Color(0xFF0F172A);
   static const Color _bodyGrey = Color(0xFF6B7280);
   static const Color _labelGrey = Color(0xFF94A3B8);
   static const Color _borderColor = Color(0xFFE2E8F0);
-  static const Color _backgroundColor = Color(0xFFF8F9FA);
+  static const Color _backgroundColor = Color(0xFFFAF6F0);
 
   @override
   State<ProviderLiveWorkScreen> createState() => _ProviderLiveWorkScreenState();
@@ -48,6 +48,7 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
   Timer? _ticker;
   String _elapsedDisplay = '00:00:00';
   bool _isCompleting = false;
+  bool _isTogglingPause = false;
 
   @override
   void initState() {
@@ -99,9 +100,55 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
 
   void _updateTimer() {
     if (_session == null) return;
+    if (_session!.isPaused) {
+      if (_elapsedDisplay == '00:00:00') {
+        setState(() => _elapsedDisplay = _session!.formattedElapsed);
+      }
+      return;
+    }
     setState(() {
       _elapsedDisplay = _session!.formattedElapsed;
     });
+  }
+
+  Future<void> _handleTogglePauseResume() async {
+    if (_session == null || _isTogglingPause) return;
+    setState(() => _isTogglingPause = true);
+
+    try {
+      final isCurrentlyPaused = _session!.isPaused;
+      ProviderWorkSessionModel updated;
+      final repo = _repository;
+      if (repo is IProviderLiveWorkControls) {
+        updated = isCurrentlyPaused
+            ? await repo.resumeWork(widget.projectId)
+            : await repo.pauseWork(widget.projectId);
+      } else {
+        updated = _session!.copyWith(isPaused: !isCurrentlyPaused);
+      }
+      final updatedActivities = await _repository.getActivities(widget.projectId);
+      if (!mounted) return;
+      setState(() {
+        _session = updated;
+        if (updatedActivities.isNotEmpty) {
+          _activities = updatedActivities;
+        }
+        _elapsedDisplay = updated.formattedElapsed;
+        _isTogglingPause = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isTogglingPause = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not update session state: $e',
+            style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
   }
 
   // ── QUICK ACTIONS ──
@@ -170,8 +217,9 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
             hintStyle: GoogleFonts.poppins(fontSize: 13, color: Colors.grey),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  const BorderSide(color: ProviderLiveWorkScreen._borderColor),
+              borderSide: const BorderSide(
+                color: ProviderLiveWorkScreen._borderColor,
+              ),
             ),
           ),
         ),
@@ -330,8 +378,11 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                color: Color(0xFFEF4444), size: 22),
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: Color(0xFFEF4444),
+              size: 22,
+            ),
             const SizedBox(width: 8),
             Text(
               'Report Issue',
@@ -504,8 +555,7 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
               )
             : _buildContent(),
       ),
-      bottomNavigationBar:
-          const ProviderBottomNavWidget(currentIndex: 0),
+      bottomNavigationBar: const ProviderBottomNavWidget(currentIndex: 2),
     );
   }
 
@@ -551,18 +601,28 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF10B981),
+                            decoration: BoxDecoration(
+                              color: (_session?.isPaused == true)
+                                  ? const Color(0xFFF59E0B)
+                                  : const Color(0xFF10B981),
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            'IN PROGRESS',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF0D6B5C),
+                          Flexible(
+                            child: Text(
+                              (_session?.isPaused == true)
+                                  ? 'PAUSED'
+                                  : 'IN PROGRESS',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: (_session?.isPaused == true)
+                                    ? const Color(0xFFB45309)
+                                    : const Color(0xFF0D6B5C),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -694,6 +754,59 @@ class _ProviderLiveWorkScreenState extends State<ProviderLiveWorkScreen> {
               fontWeight: FontWeight.w800,
               color: ProviderLiveWorkScreen._tealColor,
               letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          InkWell(
+            key: const Key('provider_live_btn_pause_resume'),
+            onTap: _isTogglingPause ? null : _handleTogglePauseResume,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                color: (_session?.isPaused == true)
+                    ? const Color(0xFFE6F7F2)
+                    : const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_isTogglingPause)
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(
+                      (_session?.isPaused == true)
+                          ? Icons.play_arrow_rounded
+                          : Icons.pause_rounded,
+                      size: 16,
+                      color: (_session?.isPaused == true)
+                          ? ProviderLiveWorkScreen._tealColor
+                          : const Color(0xFFB45309),
+                    ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      (_session?.isPaused == true)
+                          ? 'Resume Session'
+                          : 'Pause Session',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: (_session?.isPaused == true)
+                            ? ProviderLiveWorkScreen._tealColor
+                            : const Color(0xFFB45309),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

@@ -17,6 +17,9 @@ class ProviderProjectStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     Color bg;
     Color textColor;
+    final label = status == ProviderProjectStatus.upcoming
+        ? 'CONFIRMED'
+        : status.displayName;
 
     switch (status) {
       case ProviderProjectStatus.inProgress:
@@ -28,12 +31,12 @@ class ProviderProjectStatusBadge extends StatelessWidget {
         textColor = const Color(0xFFD97706);
         break;
       case ProviderProjectStatus.upcoming:
-        bg = const Color(0xFFE0F2FE);
-        textColor = const Color(0xFF0284C7);
+        bg = const Color(0xFFE7F7F1);
+        textColor = const Color(0xFF0F766E);
         break;
       case ProviderProjectStatus.completed:
-        bg = const Color(0xFFF1F5F9);
-        textColor = const Color(0xFF475569);
+        bg = const Color(0xFFF1EBFA);
+        textColor = const Color(0xFF7C3AED);
         break;
       case ProviderProjectStatus.cancelled:
         bg = const Color(0xFFFEE2E2);
@@ -50,10 +53,10 @@ class ProviderProjectStatusBadge extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Text(
-            status.displayName,
+            label,
             style: GoogleFonts.poppins(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
@@ -82,7 +85,7 @@ class ProviderProjectStatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Text(
         paymentStatus.displayName,
@@ -96,4 +99,3 @@ class ProviderProjectStatusBadge extends StatelessWidget {
     );
   }
 }
-

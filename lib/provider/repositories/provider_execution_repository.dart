@@ -1,6 +1,9 @@
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../shared/api/api_client.dart';
 import '../../shared/constants/api_list.dart';
+import '../api/provider_api_service.dart';
 import '../models/provider_execution_models.dart';
 import '../models/provider_project_model.dart';
 import 'provider_project_repository.dart';
@@ -39,16 +42,41 @@ abstract class IProviderExecutionRepository {
   Future<ProviderPaymentStatusModel> getPaymentStatus(String projectId);
 }
 
-/// Concrete implementation communicating with backend endpoints and managing local session states
-class ProviderExecutionRepository implements IProviderExecutionRepository {
+/// Optional live-session pause/resume capability interface so existing mocks
+/// implementing [IProviderExecutionRepository] remain compatible.
+abstract class IProviderLiveWorkControls implements IProviderExecutionRepository {
+  Future<ProviderWorkSessionModel> pauseWork(String projectId);
+
+  Future<ProviderWorkSessionModel> resumeWork(String projectId);
+}
+
+/// Optional payment requests list/detail capability interface.
+abstract class IProviderPaymentRequestsControls
+    implements IProviderExecutionRepository {
+  Future<List<ProviderPaymentStatusModel>> getPaymentRequests();
+
+  Future<ProviderPaymentStatusModel> getPaymentRequestDetails(String requestId);
+}
+
+/// Concrete implementation communicating with backend endpoints via [ProviderApiService]
+/// and managing local session states with graceful offline fallback.
+class ProviderExecutionRepository
+    implements IProviderLiveWorkControls, IProviderPaymentRequestsControls {
   final ApiClient _apiClient;
+  final ProviderApiService _apiService;
   final IProviderProjectRepository _projectRepo;
 
   ProviderExecutionRepository({
     ApiClient? apiClient,
+    ProviderApiService? apiService,
     IProviderProjectRepository? projectRepo,
   })  : _apiClient = apiClient ?? ApiClient(),
-        _projectRepo = projectRepo ?? ProviderProjectRepository();
+        _apiService = apiService ?? ProviderApiService(client: apiClient),
+        _projectRepo = projectRepo ??
+            ProviderProjectRepository(
+              apiClient: apiClient,
+              apiService: apiService,
+            );
 
   // In-memory session caches to preserve state during navigation
   static final Map<String, ProviderWorkSessionModel> _sessionCache = {};
@@ -74,30 +102,37 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<ProviderWorkSessionModel> startWork(String projectId) async {
-    if (_sessionCache.containsKey(projectId)) {
-      return _sessionCache[projectId]!;
-    }
-
-    DateTime startedAt = DateTime.now();
+    final startedAt = DateTime.now();
 
     try {
-      final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/projects/$projectId/start-work',
-        data: {'startedAt': startedAt.toIso8601String()},
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        final session = ProviderWorkSessionModel.fromJson(
-            response['data'] as Map<String, dynamic>);
-        _sessionCache[projectId] = session;
-        _addInitialActivity(projectId, session.startedAt);
-        return session;
+      final response = await _apiService.startWork(projectId);
+      if (response is Map<String, dynamic>) {
+        final raw = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (raw.isNotEmpty &&
+            (raw['sessionId'] != null || raw['startedAt'] != null)) {
+          final session = ProviderWorkSessionModel.fromJson({
+            ...raw,
+            'projectId': raw['projectId'] ?? projectId,
+          });
+          _sessionCache[projectId] = session;
+          _addInitialActivity(projectId, session.startedAt);
+          ProviderProjectRepository.updateCachedProjectStatus(
+            projectId,
+            ProviderProjectStatus.inProgress,
+          );
+          return session;
+        }
       }
     } catch (e) {
       debugPrint(
-          'Start work backend call: $e (local work session created for continuity)');
+        'Start work backend call: $e (local work session created for continuity)',
+      );
+    }
+
+    if (_sessionCache.containsKey(projectId)) {
+      return _sessionCache[projectId]!;
     }
 
     final session = ProviderWorkSessionModel(
@@ -108,6 +143,10 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
     );
     _sessionCache[projectId] = session;
     _addInitialActivity(projectId, startedAt);
+    ProviderProjectRepository.updateCachedProjectStatus(
+      projectId,
+      ProviderProjectStatus.inProgress,
+    );
     return session;
   }
 
@@ -120,7 +159,7 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
           id: 'ACT-START-${DateTime.now().millisecondsSinceEpoch}',
           projectId: projectId,
           title: 'Work started by team',
-          description: 'Session initiated from 124 Victoria St',
+          description: 'Session initiated from site',
           timestamp: startedAt,
           type: 'start',
         ),
@@ -130,10 +169,142 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
 
   @override
   Future<ProviderWorkSessionModel?> getActiveSession(String projectId) async {
+    try {
+      final response = await _apiService.getLiveWork(projectId);
+      if (response is Map<String, dynamic>) {
+        final data = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        final sessionJson = data['session'] is Map<String, dynamic>
+            ? data['session'] as Map<String, dynamic>
+            : data;
+        if (sessionJson['sessionId'] != null ||
+            sessionJson['startedAt'] != null) {
+          final session = ProviderWorkSessionModel.fromJson({
+            ...sessionJson,
+            'projectId': sessionJson['projectId'] ?? projectId,
+          });
+          _sessionCache[projectId] = session;
+          if (data['activities'] is List) {
+            final parsedActivities = (data['activities'] as List)
+                .whereType<Map<String, dynamic>>()
+                .map(ProviderProjectActivityModel.fromJson)
+                .toList();
+            if (parsedActivities.isNotEmpty) {
+              _activitiesCache[projectId] = parsedActivities;
+            }
+          }
+          return session;
+        }
+      }
+    } catch (e) {
+      debugPrint('Get live work backend call: $e');
+    }
+
     if (_sessionCache.containsKey(projectId)) {
       return _sessionCache[projectId];
     }
     return null;
+  }
+
+  @override
+  Future<ProviderWorkSessionModel> pauseWork(String projectId) async {
+    try {
+      final response = await _apiService.pauseWork(projectId);
+      if (response is Map<String, dynamic>) {
+        final data = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (data['sessionId'] != null || data['startedAt'] != null) {
+          final updated = ProviderWorkSessionModel.fromJson({
+            ...data,
+            'projectId': data['projectId'] ?? projectId,
+            'isPaused': true,
+          });
+          _sessionCache[projectId] = updated;
+          ProviderProjectRepository.updateCachedProjectStatus(
+            projectId,
+            ProviderProjectStatus.onHold,
+          );
+          _recordPauseResumeActivity(projectId, isPaused: true);
+          return updated;
+        }
+      }
+    } catch (e) {
+      debugPrint('Pause work backend call: $e');
+    }
+
+    final current = _sessionCache[projectId] ??
+        ProviderWorkSessionModel(
+          projectId: projectId,
+          sessionId: 'SES-${DateTime.now().millisecondsSinceEpoch}',
+          startedAt: DateTime.now(),
+        );
+    final paused = current.copyWith(isPaused: true);
+    _sessionCache[projectId] = paused;
+    ProviderProjectRepository.updateCachedProjectStatus(
+      projectId,
+      ProviderProjectStatus.onHold,
+    );
+    _recordPauseResumeActivity(projectId, isPaused: true);
+    return paused;
+  }
+
+  @override
+  Future<ProviderWorkSessionModel> resumeWork(String projectId) async {
+    try {
+      final response = await _apiService.resumeWork(projectId);
+      if (response is Map<String, dynamic>) {
+        final data = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (data['sessionId'] != null || data['startedAt'] != null) {
+          final updated = ProviderWorkSessionModel.fromJson({
+            ...data,
+            'projectId': data['projectId'] ?? projectId,
+            'isPaused': false,
+          });
+          _sessionCache[projectId] = updated;
+          ProviderProjectRepository.updateCachedProjectStatus(
+            projectId,
+            ProviderProjectStatus.inProgress,
+          );
+          _recordPauseResumeActivity(projectId, isPaused: false);
+          return updated;
+        }
+      }
+    } catch (e) {
+      debugPrint('Resume work backend call: $e');
+    }
+
+    final current = _sessionCache[projectId] ??
+        ProviderWorkSessionModel(
+          projectId: projectId,
+          sessionId: 'SES-${DateTime.now().millisecondsSinceEpoch}',
+          startedAt: DateTime.now(),
+        );
+    final resumed = current.copyWith(isPaused: false);
+    _sessionCache[projectId] = resumed;
+    ProviderProjectRepository.updateCachedProjectStatus(
+      projectId,
+      ProviderProjectStatus.inProgress,
+    );
+    _recordPauseResumeActivity(projectId, isPaused: false);
+    return resumed;
+  }
+
+  void _recordPauseResumeActivity(String projectId, {required bool isPaused}) {
+    final activity = ProviderProjectActivityModel(
+      id: 'ACT-${isPaused ? 'PAUSE' : 'RESUME'}-${DateTime.now().millisecondsSinceEpoch}',
+      projectId: projectId,
+      title: isPaused ? 'Work session paused' : 'Work session resumed',
+      description: isPaused
+          ? 'Session placed on hold by provider'
+          : 'Work resumed on site',
+      timestamp: DateTime.now(),
+      type: 'start',
+    );
+    _activitiesCache.putIfAbsent(projectId, () => []).insert(0, activity);
   }
 
   @override
@@ -150,10 +321,14 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
     );
 
     try {
-      await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/projects/$projectId/photos',
-        data: activity.toJson(),
-      );
+      if (filePath.isNotEmpty && File(filePath).existsSync()) {
+        await _apiService.uploadWorkPhotos(projectId, [filePath]);
+      } else {
+        await _apiClient.post(
+          '${ApiList.baseUrl}/api/provider/projects/$projectId/photos',
+          data: activity.toJson(),
+        );
+      }
     } catch (e) {
       debugPrint('Upload photo backend call: $e');
     }
@@ -175,10 +350,7 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
     );
 
     try {
-      await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/projects/$projectId/notes',
-        data: {'note': note},
-      );
+      await _apiService.addWorkNote(projectId, note);
     } catch (e) {
       debugPrint('Add note backend call: $e');
     }
@@ -191,10 +363,7 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
   Future<ProviderProjectMaterialModel> addMaterial(
       String projectId, ProviderProjectMaterialModel material) async {
     try {
-      await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/projects/$projectId/materials',
-        data: material.toJson(),
-      );
+      await _apiService.addWorkMaterials(projectId, material.toJson());
     } catch (e) {
       debugPrint('Add material backend call: $e');
     }
@@ -228,10 +397,10 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
     );
 
     try {
-      await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/projects/$projectId/issues',
-        data: {'title': title, 'description': description},
-      );
+      await _apiService.reportWorkIssue(projectId, {
+        'title': title,
+        'description': description,
+      });
     } catch (e) {
       debugPrint('Report issue backend call: $e');
     }
@@ -269,24 +438,33 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
     );
 
     try {
-      final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/projects/$projectId/complete-work',
-        data: report.toJson(),
-      );
+      final response = await _apiService.completeWork(projectId);
 
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        final parsed = ProviderCompletionReportModel.fromJson(
-            response['data'] as Map<String, dynamic>);
-        _completionCache[projectId] = parsed;
-        return parsed;
+      if (response is Map<String, dynamic>) {
+        final raw = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (raw.isNotEmpty && raw['durationText'] != null) {
+          final parsed = ProviderCompletionReportModel.fromJson(raw);
+          _completionCache[projectId] = parsed;
+          ProviderProjectRepository.updateCachedProjectStatus(
+            projectId,
+            ProviderProjectStatus.completed,
+            progressPercentage: 100,
+          );
+          return parsed;
+        }
       }
     } catch (e) {
       debugPrint('Complete work backend call: $e');
     }
 
     _completionCache[projectId] = report;
+    ProviderProjectRepository.updateCachedProjectStatus(
+      projectId,
+      ProviderProjectStatus.completed,
+      progressPercentage: 100,
+    );
     return report;
   }
 
@@ -338,7 +516,50 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
   @override
   Future<ProviderPaymentStatusModel> requestPayment(
       ProviderPaymentRequestModel request) async {
-    final status = ProviderPaymentStatusModel(
+    final formMap = <String, dynamic>{
+      'invoiceNumber': request.invoiceNumber,
+      'invoiceDate': request.invoiceDate.toIso8601String(),
+      'paymentDescription': request.paymentDescription,
+      'totalProjectAmount': request.totalProjectAmount,
+      'advanceReceived': request.advanceReceived,
+      'remainingBalance': request.remainingBalance,
+      'amountRequested': request.amountRequested,
+      'currency': request.currency,
+      'requestedAt': request.requestedAt.toIso8601String(),
+    };
+    if (request.invoiceFilePath != null &&
+        request.invoiceFilePath!.isNotEmpty &&
+        File(request.invoiceFilePath!).existsSync()) {
+      formMap['invoice'] =
+          await MultipartFile.fromFile(request.invoiceFilePath!);
+    }
+
+    try {
+      final response = await _apiService.createPaymentRequest(
+        request.projectId,
+        FormData.fromMap(formMap),
+      );
+
+      if (response is Map<String, dynamic>) {
+        final raw = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (raw.isNotEmpty) {
+          final parsed = ProviderPaymentStatusModel.fromJson({
+            ...raw,
+            'projectId': raw['projectId'] ?? request.projectId,
+            'invoiceNumber': raw['invoiceNumber'] ?? request.invoiceNumber,
+          });
+          _paymentStatusCache[request.projectId] = parsed;
+          return parsed;
+        }
+      }
+    } catch (e) {
+      debugPrint('Request payment backend call: $e');
+      rethrow;
+    }
+
+    final fallbackStatus = ProviderPaymentStatusModel(
       projectId: request.projectId,
       projectName: 'ABC Business Centre',
       invoiceNumber: request.invoiceNumber,
@@ -348,88 +569,77 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
       advanceReceived: request.advanceReceived,
       remainingPayment: request.remainingBalance,
       status: 'Pending',
-      timeline: [
-        ProviderTimelineStageModel(
-          title: 'Work Completed',
-          subtitle: 'Verified by Site Supervisor',
-          date: DateTime(2026, 10, 28),
-          stageStatus: 'completed',
-        ),
-        ProviderTimelineStageModel(
-          title: 'Evaluation Approved',
-          subtitle: 'Quality check passed',
-          date: DateTime(2026, 11, 2),
-          stageStatus: 'completed',
-        ),
-        ProviderTimelineStageModel(
-          title: 'Payment Requested',
-          subtitle: 'Invoice submitted for processing',
-          date: DateTime(2026, 11, 10),
-          stageStatus: 'completed',
-        ),
-        ProviderTimelineStageModel(
-          title: 'Payment Processing',
-          subtitle: 'Awaiting Treasury department release',
-          date: null,
-          stageStatus: 'inProgress',
-        ),
-        ProviderTimelineStageModel(
-          title: 'Payment Received',
-          subtitle: 'Funds credited to your account',
-          date: null,
-          stageStatus: 'pending',
-        ),
-      ],
+      timeline: const [],
       invoiceDownloadUrl: request.invoiceFilePath,
     );
+    _paymentStatusCache[request.projectId] = fallbackStatus;
+    return fallbackStatus;
+  }
 
+  @override
+  Future<List<ProviderPaymentStatusModel>> getPaymentRequests() async {
     try {
-      final response = await _apiClient.post(
-        '${ApiList.baseUrl}/api/provider/payments/request',
-        data: request.toJson(),
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        final parsed = ProviderPaymentStatusModel.fromJson(
-            response['data'] as Map<String, dynamic>);
-        _paymentStatusCache[request.projectId] = parsed;
-        return parsed;
+      final response = await _apiService.getPaymentRequests();
+      final rawList = response is List
+          ? response
+          : (response is Map<String, dynamic> && response['data'] is List
+              ? response['data'] as List
+              : null);
+      if (rawList != null) {
+        return rawList
+            .whereType<Map<String, dynamic>>()
+            .map(ProviderPaymentStatusModel.fromJson)
+            .toList();
       }
     } catch (e) {
-      debugPrint('Request payment backend call: $e');
-      rethrow;
+      debugPrint('Get payment requests backend call: $e');
     }
+    return _paymentStatusCache.values.toList();
+  }
 
-    _paymentStatusCache[request.projectId] = status;
-    return status;
+  @override
+  Future<ProviderPaymentStatusModel> getPaymentRequestDetails(
+      String requestId) async {
+    try {
+      final response = await _apiService.getPaymentRequestDetails(requestId);
+      if (response is Map<String, dynamic>) {
+        final raw = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (raw.isNotEmpty) {
+          final parsed = ProviderPaymentStatusModel.fromJson(raw);
+          _paymentStatusCache[parsed.projectId] = parsed;
+          return parsed;
+        }
+      }
+    } catch (e) {
+      debugPrint('Get payment request details backend call: $e');
+    }
+    return getPaymentStatus(requestId);
   }
 
   @override
   Future<ProviderPaymentStatusModel> getPaymentStatus(String projectId) async {
-    if (_paymentStatusCache.containsKey(projectId)) {
-      return _paymentStatusCache[projectId]!;
-    }
-
     try {
-      final response = await _apiClient.get(
-        '${ApiList.baseUrl}/api/provider/payments/$projectId/status',
-      );
-
-      if (response != null &&
-          response['success'] == true &&
-          response['data'] is Map<String, dynamic>) {
-        final parsed = ProviderPaymentStatusModel.fromJson(
-            response['data'] as Map<String, dynamic>);
-        _paymentStatusCache[projectId] = parsed;
-        return parsed;
+      final response = await _apiService.getPaymentRequestDetails(projectId);
+      if (response is Map<String, dynamic>) {
+        final raw = response['data'] is Map<String, dynamic>
+            ? response['data'] as Map<String, dynamic>
+            : response;
+        if (raw.isNotEmpty && raw['invoiceNumber'] != null) {
+          final parsed = ProviderPaymentStatusModel.fromJson(raw);
+          _paymentStatusCache[projectId] = parsed;
+          return parsed;
+        }
       }
     } catch (e) {
       debugPrint('Get payment status backend call: $e');
     }
 
-    // Default timeline status matching reference
+    if (_paymentStatusCache.containsKey(projectId)) {
+      return _paymentStatusCache[projectId]!;
+    }
+
     final status = ProviderPaymentStatusModel(
       projectId: projectId,
       projectName: 'ABC Business Centre',
@@ -477,4 +687,3 @@ class ProviderExecutionRepository implements IProviderExecutionRepository {
     return status;
   }
 }
-

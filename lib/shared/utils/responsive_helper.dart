@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Centralized responsive design utilities and breakpoints for Fixora.
+/// Centralized responsive design utilities and breakpoints for MasonBees.
 ///
 /// Supports:
 /// - Small phones (<= 320px width)

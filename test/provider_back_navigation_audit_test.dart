@@ -251,7 +251,7 @@ void main() {
       await tester.pumpWidget(buildAuditApp(child: const ProviderHomeScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Welcome to Fixora'), findsOneWidget);
+      expect(find.text('Your Business,'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsNothing);
       expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
       expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
@@ -385,7 +385,7 @@ void main() {
       await tester.tap(find.byKey(const Key('btn_open_project_details')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Project Details'), findsOneWidget);
+      expect(find.text('Project Overview'), findsOneWidget);
       final backBtn = find.byKey(const Key('provider_btn_back_project_details'));
       expect(backBtn, findsOneWidget);
 
@@ -873,7 +873,7 @@ void main() {
       expect(find.byType(ProviderLoginScreen), findsOneWidget);
     });
 
-    testWidgets('16. Provider bottom navigation remains intact with 4 tabs', (tester) async {
+    testWidgets('16. Provider bottom navigation renders all five tabs', (tester) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -888,8 +888,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('provider_bottom_nav_home')), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_jobs')), findsOneWidget);
+      expect(find.byKey(const Key('provider_bottom_nav_projects')), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_earnings')), findsOneWidget);
-      expect(find.byKey(const Key('provider_bottom_nav_schedule')), findsOneWidget);
       expect(find.byKey(const Key('provider_bottom_nav_profile')), findsOneWidget);
     });
 

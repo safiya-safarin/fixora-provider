@@ -8,8 +8,10 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../shared/api/api_exception.dart';
 import '../../../../shared/constants/support_config.dart';
 import '../../../../shared/utils/shared_preferences_helper.dart';
+import '../../../repositories/provider_verification_repository.dart';
 import '../../../services/provider_demo_mode.dart';
 import '../../home/provider_home_screen.dart';
 import '../../../models/provider_verification_draft.dart';
@@ -20,12 +22,14 @@ class ProviderContractorDeclarationScreen extends StatefulWidget {
   final ProviderVerificationDraft? initialDraft;
   final bool simulateSubmissionFailure;
   final Future<bool> Function(ProviderVerificationDraft draft)? onSubmitOverride;
+  final ProviderVerificationRepository? verificationRepository;
 
   const ProviderContractorDeclarationScreen({
     super.key,
     this.initialDraft,
     this.simulateSubmissionFailure = false,
     this.onSubmitOverride,
+    this.verificationRepository,
   });
 
   @override
@@ -432,6 +436,20 @@ class _ProviderContractorDeclarationScreenState
         final success = await widget.onSubmitOverride!(updatedDraft);
         if (!success) {
           throw Exception('Submission failed by custom handler');
+        }
+      } else {
+        final token = await SharedPreferencesHelper.getToken();
+        if ((token != null && token.isNotEmpty) ||
+            widget.verificationRepository != null) {
+          final repo = widget.verificationRepository ??
+              ProviderVerificationRepository();
+          try {
+            await repo.uploadDraftDocuments(updatedDraft);
+          } on ApiException {
+            rethrow;
+          } catch (_) {
+            // Keep local submission intact when offline
+          }
         }
       }
 

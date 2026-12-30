@@ -126,6 +126,39 @@ void main() {
       expect(find.text('Start Job'), findsWidgets);
     });
 
+    testWidgets('Readiness confirmation fits at 392 x 850 without overflow',
+        (tester) async {
+      tester.view.physicalSize = const Size(392, 850);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = TestStartJobRepository(initialProjects: [testProject]);
+      await tester.pumpWidget(
+        buildTestApp(
+          child: ProviderStartJobScreen(
+            projectId: testProject.id,
+            preloadedProject: testProject,
+            repository: repo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Office Cleaning'), findsOneWidget);
+      expect(find.text('ABC Hotel Group'), findsOneWidget);
+      expect(find.text('London, United Kingdom'), findsOneWidget);
+      expect(find.text('12 August 2026 • 2:00 PM'), findsOneWidget);
+      expect(
+        find.text('Are you ready to begin this project?'),
+        findsOneWidget,
+      );
+      expect(find.text('Required tools and equipment are ready.'), findsOneWidget);
+      expect(find.text('Project details have been reviewed.'), findsOneWidget);
+      expect(find.byKey(const Key('provider_start_job_btn_submit')), findsOneWidget);
+      expect(find.text('Back to Project'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('2. Project name binding displays actual project name',
         (tester) async {
       final repo = TestStartJobRepository(initialProjects: [testProject]);

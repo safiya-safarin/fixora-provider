@@ -200,7 +200,7 @@ class _ProviderCompletionReportScreenState
             : _buildContent(),
       ),
       bottomNavigationBar:
-          const ProviderBottomNavWidget(currentIndex: 0),
+          const ProviderBottomNavWidget(currentIndex: 2),
     );
   }
 
