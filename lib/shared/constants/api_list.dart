@@ -18,6 +18,29 @@ class ApiList {
   static const String providerProjectsApi = '$baseUrl/api/provider/projects';
   static String providerProjectDetailsApi(String projectId) =>
       '$providerProjectsApi/$projectId';
+  static String providerProjectLiveApi(String projectId) =>
+      '$providerProjectsApi/$projectId/live';
+  static String providerStartWorkApi(String projectId) =>
+      '$providerProjectsApi/$projectId/start';
+  static String providerPauseWorkApi(String projectId) =>
+      '$providerProjectsApi/$projectId/pause';
+  static String providerResumeWorkApi(String projectId) =>
+      '$providerProjectsApi/$projectId/resume';
+  static String providerWorkPhotosApi(String projectId) =>
+      '$providerProjectsApi/$projectId/photos';
+  static String providerWorkNotesApi(String projectId) =>
+      '$providerProjectsApi/$projectId/notes';
+  static String providerWorkMaterialsApi(String projectId) =>
+      '$providerProjectsApi/$projectId/materials';
+  static String providerWorkIssuesApi(String projectId) =>
+      '$providerProjectsApi/$projectId/issues';
+  static String providerCompleteWorkApi(String projectId) =>
+      '$providerProjectsApi/$projectId/complete';
+
+  // Provider Earnings & Payment History
+  static const String providerEarningsApi = '$baseUrl/api/provider/earnings';
+  static const String providerPaymentHistoryApi =
+      '$baseUrl/api/provider/payment-history';
 
   static const String providerJobsApi = '$baseUrl/api/provider/jobs';
   static String providerJobDetailsApi(String jobId) => '$providerJobsApi/$jobId';

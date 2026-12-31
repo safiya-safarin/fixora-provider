@@ -12,6 +12,8 @@ import 'package:fixora_provider/provider/widgets/provider_bottom_nav_widget.dart
 class MockProviderJobsRepository implements IProviderJobsRepository {
   final List<ProviderJobItemModel> jobs;
   bool confirmCalled = false;
+  bool declineCalled = false;
+  String? declinedJobId;
 
   MockProviderJobsRepository({required this.jobs});
 
@@ -50,7 +52,11 @@ class MockProviderJobsRepository implements IProviderJobsRepository {
   }
 
   @override
-  Future<bool> declineJob(String jobId, {String? reason}) async => true;
+  Future<bool> declineJob(String jobId, {String? reason}) async {
+    declineCalled = true;
+    declinedJobId = jobId;
+    return true;
+  }
 }
 
 void main() {
@@ -267,6 +273,41 @@ void main() {
         expect(find.text('5 Days'), findsOneWidget);
         expect(find.text('View Project'), findsOneWidget);
         expect(find.text('Back to Dashboard'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Screen 2 (ProviderJobDetailsScreen) Decline calls repository declineJob API',
+      (tester) async {
+        tester.view.physicalSize = const Size(392, 850);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        final mockRepo = MockProviderJobsRepository(jobs: [testJob]);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ProviderJobDetailsScreen(
+              jobId: testJob.id,
+              jobModel: testJob,
+              repository: mockRepo,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('provider_job_details_decline_button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('provider_job_details_confirm_decline_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(mockRepo.declineCalled, isTrue);
+        expect(mockRepo.declinedJobId, testJob.id);
       },
     );
   });

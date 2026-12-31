@@ -67,40 +67,40 @@ class ProviderApiService {
 
   // ── LIVE WORK ──
   Future<dynamic> getLiveWork(String id) =>
-      _client.get('$_base/api/provider/projects/$id/live');
+      _client.get(ApiList.providerProjectLiveApi(id));
 
   Future<dynamic> startWork(String id) =>
-      _client.post('$_base/api/provider/projects/$id/start');
+      _client.post(ApiList.providerStartWorkApi(id));
 
   Future<dynamic> pauseWork(String id) =>
-      _client.post('$_base/api/provider/projects/$id/pause');
+      _client.post(ApiList.providerPauseWorkApi(id));
 
   Future<dynamic> resumeWork(String id) =>
-      _client.post('$_base/api/provider/projects/$id/resume');
+      _client.post(ApiList.providerResumeWorkApi(id));
 
   Future<dynamic> uploadWorkPhotos(String id, List<String> filePaths) async {
     final files = await Future.wait(
       filePaths.map((p) => MultipartFile.fromFile(p)),
     );
     return _client.post(
-      '$_base/api/provider/projects/$id/photos',
+      ApiList.providerWorkPhotosApi(id),
       data: FormData.fromMap({'photos': files}),
     );
   }
 
   Future<dynamic> addWorkNote(String id, String note) => _client.post(
-        '$_base/api/provider/projects/$id/notes',
+        ApiList.providerWorkNotesApi(id),
         data: {'note': note},
       );
 
   Future<dynamic> addWorkMaterials(String id, Map<String, dynamic> payload) =>
-      _client.post('$_base/api/provider/projects/$id/materials', data: payload);
+      _client.post(ApiList.providerWorkMaterialsApi(id), data: payload);
 
   Future<dynamic> reportWorkIssue(String id, Map<String, dynamic> payload) =>
-      _client.post('$_base/api/provider/projects/$id/issues', data: payload);
+      _client.post(ApiList.providerWorkIssuesApi(id), data: payload);
 
   Future<dynamic> completeWork(String id) =>
-      _client.post('$_base/api/provider/projects/$id/complete');
+      _client.post(ApiList.providerCompleteWorkApi(id));
 
   // ── PAYMENT REQUESTS ──
   Future<dynamic> createPaymentRequest(String projectId, FormData formData) =>
@@ -118,7 +118,7 @@ class ProviderApiService {
   // ── EARNINGS & PAYOUTS ──
   Future<dynamic> getEarnings() async {
     try {
-      return await _client.get('$_base/api/provider/earnings');
+      return await _client.get(ApiList.providerEarningsApi);
     } catch (e) {
       if (_isNotFound(e)) {
         return <String, dynamic>{
@@ -134,7 +134,7 @@ class ProviderApiService {
   }
 
   Future<dynamic> getPaymentHistory() =>
-      _client.get('$_base/api/provider/payment-history');
+      _client.get(ApiList.providerPaymentHistoryApi);
 
   Future<dynamic> requestPayout(Map<String, dynamic> payload) =>
       _client.post('$_base/api/provider/payouts', data: payload);
@@ -158,25 +158,25 @@ class ProviderApiService {
       _client.patch('$_base/api/provider/bank-accounts/$id/default');
 
   // ── PROFILE & COMPANY ──
-  Future<dynamic> getProfile() => _client.get('$_base/api/provider/profile');
+  Future<dynamic> getProfile() => _client.get(ApiList.providerProfileApi);
 
   Future<dynamic> updateProfile(Map<String, dynamic> payload) =>
-      _client.put('$_base/api/provider/profile', data: payload);
+      _client.put(ApiList.providerProfileApi, data: payload);
 
   Future<dynamic> uploadAvatar(String filePath) async {
     final formData = FormData.fromMap({
       'avatar': await MultipartFile.fromFile(filePath),
     });
-    return _client.post('$_base/api/provider/profile/avatar', data: formData);
+    return _client.post(ApiList.providerProfileAvatarApi, data: formData);
   }
 
   Future<dynamic> deleteAvatar() =>
-      _client.delete('$_base/api/provider/profile/avatar');
+      _client.delete(ApiList.providerProfileAvatarApi);
 
-  Future<dynamic> getCompany() => _client.get('$_base/api/provider/company');
+  Future<dynamic> getCompany() => _client.get(ApiList.providerCompanyApi);
 
   Future<dynamic> updateCompany(Map<String, dynamic> payload) =>
-      _client.put('$_base/api/provider/company', data: payload);
+      _client.put(ApiList.providerCompanyApi, data: payload);
 
   // ── SERVICES & AREA ──
   Future<dynamic> getServices() => _client.get('$_base/api/provider/services');

@@ -4,6 +4,7 @@ import '../../shared/api/api_exception.dart';
 import '../api/provider_api_service.dart';
 import '../models/provider_project_model.dart';
 import '../services/provider_project_preview_data.dart';
+import 'provider_execution_repository.dart';
 
 /// Repository interface for Provider Projects module
 abstract class IProviderProjectRepository {
@@ -204,6 +205,7 @@ class ProviderProjectRepository implements IProviderProjectRepository {
           startDate: DateTime.now(),
         );
         _sessionCache[projectId] = updated;
+        ProviderExecutionRepository.markSessionStarted(projectId);
         return updated;
       }
     }
@@ -218,8 +220,21 @@ class ProviderProjectRepository implements IProviderProjectRepository {
             : response;
 
         if (data.isNotEmpty) {
-          final updated = ProviderProjectModel.fromJson(data);
+          final parsed = ProviderProjectModel.fromJson(data);
+          final updated =
+              parsed.id.isEmpty ? parsed.copyWith(id: projectId) : parsed;
+          _sessionCache[projectId] = updated;
           _sessionCache[updated.id] = updated;
+          ProviderExecutionRepository.markSessionStarted(
+            projectId,
+            sessionData: data,
+          );
+          if (updated.id != projectId) {
+            ProviderExecutionRepository.markSessionStarted(
+              updated.id,
+              sessionData: data,
+            );
+          }
           return updated;
         }
       }

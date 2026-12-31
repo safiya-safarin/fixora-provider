@@ -119,6 +119,8 @@ class ProviderJobsRepository implements IProviderJobsRepository {
           return ProviderJobItemModel.fromJson(raw);
         }
       }
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) rethrow;
     } catch (_) {}
 
     final jobs = await getAvailableJobs();
@@ -167,6 +169,8 @@ class ProviderJobsRepository implements IProviderJobsRepository {
   Future<bool> declineJob(String jobId, {String? reason}) async {
     try {
       await _apiService.declineJob(jobId, reason: reason);
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) rethrow;
     } catch (_) {
       // Graceful fallback
     }

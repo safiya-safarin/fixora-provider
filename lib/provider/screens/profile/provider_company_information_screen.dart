@@ -544,6 +544,19 @@ class _ProviderCompanyInformationScreenState
         } catch (_) {
           // Offline fallback: proceed to local cache persistence below
         }
+
+        // Sync basic profile fields via PUT /api/provider/profile
+        try {
+          await _profileRepository.updateProfile({
+            'companyName': companyName,
+            'fullName': contactName,
+            'contactPerson': contactName,
+            'email': email,
+            'phone': phone,
+          });
+        } catch (_) {
+          // Non-blocking if backend/test only implements /company
+        }
       }
 
       // Persist in isolated Provider session storage

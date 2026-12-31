@@ -2,8 +2,54 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fixora_provider/provider/repositories/provider_profile_repository.dart';
 import 'package:fixora_provider/provider/screens/profile/provider_company_information_screen.dart';
 import 'package:fixora_provider/provider/screens/profile/provider_profile_screen.dart';
+
+class _FakeProfileRepo implements IProviderProfileRepository {
+  bool getProfileCalled = false;
+  bool updateProfileCalled = false;
+  bool updateCompanyCalled = false;
+  Map<String, dynamic>? lastProfilePayload;
+
+  @override
+  Future<Map<String, dynamic>> getProfile() async {
+    getProfileCalled = true;
+    return {
+      'companyName': 'MasonBees Live Ltd',
+      'contactPerson': 'Jamie Patel',
+      'email': 'jamie@masonbees.co.uk',
+      'phone': '+44 20 7946 0001',
+      'isVerified': true,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> updateProfile(
+    Map<String, dynamic> payload,
+  ) async {
+    updateProfileCalled = true;
+    lastProfilePayload = payload;
+    return {'success': true, ...payload};
+  }
+
+  @override
+  Future<Map<String, dynamic>> getCompany() async => {};
+
+  @override
+  Future<Map<String, dynamic>> updateCompanyInfo(
+    Map<String, dynamic> payload,
+  ) async {
+    updateCompanyCalled = true;
+    return {'success': true, ...payload};
+  }
+
+  @override
+  Future<String?> uploadAvatar(String filePath) async => null;
+
+  @override
+  Future<void> deleteAvatar() async {}
+}
 
 void main() {
   testWidgets(
@@ -77,6 +123,48 @@ void main() {
       await tester.enterText(firstField, 'Fixora Pro Services Ltd');
       await tester.pump();
       expect(find.text('Fixora Pro Services Ltd'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ProviderProfileScreen fetches GET /profile and ProviderCompanyInformationScreen syncs PUT /profile',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'auth_token': 'live-jwt'});
+      tester.view.physicalSize = const Size(392, 850);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = _FakeProfileRepo();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProviderProfileScreen(profileRepository: repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(repo.getProfileCalled, isTrue);
+      expect(find.text('MasonBees Live Ltd'), findsOneWidget);
+      expect(find.text('jamie@masonbees.co.uk'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProviderCompanyInformationScreen(
+            initialEditMode: true,
+            profileRepository: repo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final saveBtn = find.byKey(const Key('provider_btn_save_changes'));
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      expect(repo.updateCompanyCalled, isTrue);
+      expect(repo.updateProfileCalled, isTrue);
+      expect(repo.lastProfilePayload?['companyName'], isNotEmpty);
     },
   );
 }

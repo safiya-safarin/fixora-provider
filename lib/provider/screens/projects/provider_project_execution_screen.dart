@@ -123,7 +123,10 @@ class _ProviderProjectExecutionScreenState
     setState(() => _isStartingWork = true);
 
     try {
-      await _repository.startWork(widget.projectId);
+      final activeSession = await _repository.getActiveSession(widget.projectId);
+      if (activeSession == null) {
+        await _repository.startWork(widget.projectId);
+      }
 
       if (mounted) {
         setState(() => _isStartingWork = false);

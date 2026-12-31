@@ -24,8 +24,13 @@ import '../../utils/provider_verification_progress_calculator.dart';
 /// prominent Logout button, security footer, and 4-tab Provider bottom navigation.
 class ProviderProfileScreen extends StatefulWidget {
   final Future<String?> Function(ImageSource source)? imagePickerOverride;
+  final IProviderProfileRepository? profileRepository;
 
-  const ProviderProfileScreen({super.key, this.imagePickerOverride});
+  const ProviderProfileScreen({
+    super.key,
+    this.imagePickerOverride,
+    this.profileRepository,
+  });
 
   @override
   State<ProviderProfileScreen> createState() => _ProviderProfileScreenState();
@@ -133,6 +138,55 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           }
           _verificationPercentage = effectivePercent;
         });
+      }
+
+      // Sync latest profile fields from GET /api/provider/profile when authenticated or injected
+      final token = await SharedPreferencesHelper.getToken();
+      if ((token != null && token.isNotEmpty) ||
+          widget.profileRepository != null) {
+        try {
+          final repo = widget.profileRepository ?? ProviderProfileRepository();
+          final remoteRaw = await repo.getProfile();
+          final remote = remoteRaw['provider'] is Map<String, dynamic>
+              ? remoteRaw['provider'] as Map<String, dynamic>
+              : remoteRaw;
+          if (remote.isNotEmpty && mounted) {
+            setState(() {
+              final rName = remote['companyName'] ?? remote['name'];
+              if (rName is String && rName.trim().isNotEmpty) {
+                _companyName = rName.trim();
+              }
+              final rContact =
+                  remote['contactPerson'] ??
+                  remote['fullName'] ??
+                  remote['contactName'];
+              if (rContact is String && rContact.trim().isNotEmpty) {
+                _contactPerson = rContact.trim();
+              }
+              final rEmail = remote['email'] ?? remote['businessEmail'];
+              if (rEmail is String && rEmail.trim().isNotEmpty) {
+                _email = rEmail.trim();
+              }
+              final rPhone = remote['phone'] ?? remote['phoneNumber'];
+              if (rPhone is String && rPhone.trim().isNotEmpty) {
+                _phone = rPhone.trim();
+              }
+              if (remote['isVerified'] is bool) {
+                _isVerified = remote['isVerified'] as bool;
+              } else if (remote['verified'] is bool) {
+                _isVerified = remote['verified'] as bool;
+              }
+              final rAvatar = remote['avatarUrl'] ?? remote['avatar'];
+              if (rAvatar is String && rAvatar.trim().isNotEmpty) {
+                _avatarPath = rAvatar.trim();
+              }
+              if (remote['completionPercentage'] is int &&
+                  (draftMap == null || draftMap.isEmpty)) {
+                _verificationPercentage = remote['completionPercentage'] as int;
+              }
+            });
+          }
+        } catch (_) {}
       }
     } catch (_) {}
   }
@@ -536,23 +590,42 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               ],
             ),
             child: ClipOval(
-              child: _avatarPath != null && File(_avatarPath!).existsSync()
-                  ? Image.file(
-                      File(_avatarPath!),
+              child: _avatarPath != null && _avatarPath!.startsWith('http')
+                  ? Image.network(
+                      _avatarPath!,
                       fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                            'assets/icon/app_icon.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: const Color(0xFF0F766E),
+                              child: const Icon(
+                                Icons.business_rounded,
+                                color: Colors.white,
+                                size: 32,
+                              ),
+                            ),
+                          ),
                     )
-                  : Image.asset(
-                      'assets/icon/app_icon.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: const Color(0xFF0F766E),
-                        child: const Icon(
-                          Icons.business_rounded,
-                          color: Colors.white,
-                          size: 32,
+                  : _avatarPath != null && File(_avatarPath!).existsSync()
+                      ? Image.file(
+                          File(_avatarPath!),
+                          fit: BoxFit.cover,
+                        )
+                      : Image.asset(
+                          'assets/icon/app_icon.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                                color: const Color(0xFF0F766E),
+                                child: const Icon(
+                                  Icons.business_rounded,
+                                  color: Colors.white,
+                                  size: 32,
+                                ),
+                              ),
                         ),
-                      ),
-                    ),
             ),
           ),
           Positioned(

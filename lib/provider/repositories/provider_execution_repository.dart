@@ -95,6 +95,43 @@ class ProviderExecutionRepository
     _paymentStatusCache.clear();
   }
 
+  /// Registers a session already started via `POST /api/provider/projects/:id/start`
+  /// (e.g., from [ProviderProjectRepository.startJob]) so entering Live Work
+  /// does not trigger a duplicate `/start` call.
+  static void markSessionStarted(
+    String projectId, {
+    Map<String, dynamic>? sessionData,
+  }) {
+    final startedAt = DateTime.now();
+    final session = (sessionData != null &&
+            (sessionData['sessionId'] != null ||
+                sessionData['startedAt'] != null))
+        ? ProviderWorkSessionModel.fromJson({
+            ...sessionData,
+            'projectId': sessionData['projectId'] ?? projectId,
+          })
+        : ProviderWorkSessionModel(
+            projectId: projectId,
+            sessionId: 'SES-${startedAt.millisecondsSinceEpoch}',
+            startedAt: startedAt,
+          );
+    _sessionCache[projectId] = session;
+    final list = _activitiesCache.putIfAbsent(projectId, () => []);
+    if (!list.any((a) => a.type == 'start')) {
+      list.insert(
+        0,
+        ProviderProjectActivityModel(
+          id: 'ACT-START-${startedAt.millisecondsSinceEpoch}',
+          projectId: projectId,
+          title: 'Work started by team',
+          description: 'Session initiated from site',
+          timestamp: session.startedAt,
+          type: 'start',
+        ),
+      );
+    }
+  }
+
   @override
   Future<ProviderProjectModel> getProject(String projectId) async {
     return _projectRepo.getProjectDetails(projectId);
@@ -102,6 +139,10 @@ class ProviderExecutionRepository
 
   @override
   Future<ProviderWorkSessionModel> startWork(String projectId) async {
+    if (_sessionCache.containsKey(projectId)) {
+      return _sessionCache[projectId]!;
+    }
+
     final startedAt = DateTime.now();
 
     try {

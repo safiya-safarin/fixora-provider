@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../shared/api/api_client.dart';
+import '../../shared/api/api_exception.dart';
 import '../../shared/constants/api_list.dart';
 import '../models/provider_rfq_models.dart';
 import '../services/provider_rfq_preview_data.dart';
@@ -53,6 +54,11 @@ class ProviderRfqRepository implements IProviderRfqRepository {
           }
         }
       }
+    } on ApiException catch (e) {
+      if (e.statusCode == 403) rethrow;
+      debugPrint(
+        'Provider RFQ fetch from backend: $e (handling according to backend availability)',
+      );
     } catch (e) {
       debugPrint('Provider RFQ fetch from backend: $e (handling according to backend availability)');
     }

@@ -37,6 +37,7 @@ class _ProviderJobDetailsScreenState extends State<ProviderJobDetailsScreen> {
   late final IProviderJobsRepository _repository;
   ProviderJobItemModel? _job;
   bool _isLoading = false;
+  bool _isDeclining = false;
   String? _errorMessage;
 
   static const Color _canvasColor = Color(0xFFFAF6F0);
@@ -79,6 +80,41 @@ class _ProviderJobDetailsScreenState extends State<ProviderJobDetailsScreen> {
     }
   }
 
+  Future<void> _handleDeclineJob() async {
+    if (_isDeclining || _job == null) return;
+    setState(() => _isDeclining = true);
+
+    try {
+      final success = await _repository.declineJob(_job!.id);
+      if (!mounted) return;
+      setState(() => _isDeclining = false);
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Job declined.',
+              style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+            ),
+            backgroundColor: _tealColor,
+          ),
+        );
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isDeclining = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Unable to decline job: $e',
+            style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
   void _showDeclineConfirmation() {
     showDialog(
       context: context,
@@ -113,6 +149,7 @@ class _ProviderJobDetailsScreenState extends State<ProviderJobDetailsScreen> {
             ),
           ),
           ElevatedButton(
+            key: const Key('provider_job_details_confirm_decline_button'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
@@ -122,7 +159,7 @@ class _ProviderJobDetailsScreenState extends State<ProviderJobDetailsScreen> {
             ),
             onPressed: () {
               Navigator.of(ctx).pop(); // dismiss dialog
-              Navigator.of(context).pop(); // pop details screen
+              _handleDeclineJob();
             },
             child: Text(
               'Decline',

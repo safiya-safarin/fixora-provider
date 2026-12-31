@@ -5,7 +5,9 @@ import 'package:fixora_provider/provider/api/provider_api_service.dart';
 import 'package:fixora_provider/provider/models/provider_project_model.dart';
 import 'package:fixora_provider/provider/models/provider_rfq_models.dart';
 import 'package:fixora_provider/provider/repositories/provider_earnings_repository.dart';
+import 'package:fixora_provider/provider/repositories/provider_execution_repository.dart';
 import 'package:fixora_provider/provider/repositories/provider_jobs_repository.dart';
+import 'package:fixora_provider/provider/repositories/provider_profile_repository.dart';
 import 'package:fixora_provider/provider/repositories/provider_project_repository.dart';
 import 'package:fixora_provider/provider/repositories/provider_rfq_repository.dart';
 import 'package:fixora_provider/provider/services/provider_project_preview_data.dart';
@@ -76,6 +78,16 @@ class RecordingApiClient implements ApiClient {
   }
 
   @override
+  Future<dynamic> put(
+    String path, {
+    dynamic data,
+    bool returnFullResponse = false,
+  }) async {
+    postPaths.add('PUT:$path');
+    return {'success': true, 'data': data ?? {}};
+  }
+
+  @override
   Future<dynamic> patch(String path, {dynamic data}) async {
     patchPaths.add(path);
     if (notFoundPaths.contains(path)) {
@@ -94,6 +106,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ProviderProjectRepository.clearSession();
+    ProviderExecutionRepository.clearSession();
     ProviderRfqRepository.clearSession();
     ProviderProjectPreviewData.isPreviewEnabled = false;
     ProviderRfqPreviewData.isPreviewEnabled = false;
@@ -101,6 +114,7 @@ void main() {
 
   tearDown(() {
     ProviderProjectRepository.clearSession();
+    ProviderExecutionRepository.clearSession();
     ProviderRfqRepository.clearSession();
     ProviderProjectPreviewData.isPreviewEnabled = true;
     ProviderRfqPreviewData.isPreviewEnabled = true;
@@ -279,6 +293,103 @@ void main() {
 
       final summary = await earningsRepo.getEarningsSummary();
       expect(summary.availableForPayout, 0.0);
+    });
+
+    test('ProviderProjectRepository.startJob prevents duplicate POST /projects/:id/start in startWork',
+        () async {
+      final client = RecordingApiClient(
+        getResponses: {
+          ApiList.providerProjectsApi: {
+            'success': true,
+            'data': [
+              {'id': 'p-99', 'title': 'Boiler Install', 'status': 'upcoming'},
+            ],
+          },
+        },
+      );
+      final api = ProviderApiService(client: client);
+      final projectRepo = ProviderProjectRepository(apiService: api);
+      final execRepo = ProviderExecutionRepository(
+        apiService: api,
+        projectRepo: projectRepo,
+      );
+
+      await projectRepo.startJob('p-99');
+      await execRepo.startWork('p-99');
+
+      final startCalls = client.postPaths
+          .where((p) => p == ApiList.providerStartWorkApi('p-99'))
+          .length;
+      expect(startCalls, 1);
+    });
+
+    test('Live work & profile endpoints map to exact ApiList paths and HTTP methods',
+        () async {
+      final client = RecordingApiClient(
+        getResponses: {
+          ApiList.providerProfileApi: {
+            'success': true,
+            'data': {'companyName': 'MasonBees Test Ltd'},
+          },
+          ApiList.providerProjectLiveApi('p-1'): {
+            'success': true,
+            'data': {'sessionId': 'S1', 'startedAt': '2026-08-01T08:00:00Z'},
+          },
+          ApiList.providerPaymentHistoryApi: {'success': true, 'data': []},
+        },
+      );
+      final api = ProviderApiService(client: client);
+      final profileRepo = ProviderProfileRepository(apiService: api);
+
+      await api.getLiveWork('p-1');
+      await api.pauseWork('p-1');
+      await api.resumeWork('p-1');
+      await api.addWorkNote('p-1', 'Check passed');
+      await api.addWorkMaterials('p-1', {'name': 'Pipe', 'quantity': 2});
+      await api.reportWorkIssue('p-1', {'title': 'Leak', 'description': 'Minor'});
+      await api.completeWork('p-1');
+      await api.getPaymentHistory();
+      final profile = await profileRepo.getProfile();
+      await profileRepo.updateProfile({'companyName': 'MasonBees Updated'});
+
+      expect(profile['companyName'], 'MasonBees Test Ltd');
+      expect(client.getPaths, containsAll([
+        ApiList.providerProjectLiveApi('p-1'),
+        ApiList.providerPaymentHistoryApi,
+        ApiList.providerProfileApi,
+      ]));
+      expect(client.postPaths, containsAll([
+        ApiList.providerPauseWorkApi('p-1'),
+        ApiList.providerResumeWorkApi('p-1'),
+        ApiList.providerWorkNotesApi('p-1'),
+        ApiList.providerWorkMaterialsApi('p-1'),
+        ApiList.providerWorkIssuesApi('p-1'),
+        ApiList.providerCompleteWorkApi('p-1'),
+        'PUT:${ApiList.providerProfileApi}',
+      ]));
+    });
+
+    test('ProviderRfqRepository.getProviderRfqs and ProviderJobsRepository.getJobDetails rethrow 403',
+        () async {
+      final forbiddenClient = RecordingApiClient(
+        forbiddenPaths: {
+          ApiList.providerJobsApi,
+          ApiList.providerJobDetailsApi('job-403'),
+        },
+      );
+      final rfqRepo = ProviderRfqRepository(apiClient: forbiddenClient);
+      final jobsRepo = ProviderJobsRepository(
+        apiService: ProviderApiService(client: forbiddenClient),
+      );
+
+      await expectLater(
+        () => rfqRepo.getProviderRfqs(),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'code', 403)),
+      );
+      await expectLater(
+        () => jobsRepo.getJobDetails('job-403'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'code', 403)),
+      );
     });
   });
 }
